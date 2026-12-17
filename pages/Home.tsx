@@ -2,8 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Sparkles, Feather, Shield } from 'lucide-react';
-import { Button, SectionHeading, Card } from '../components/ui';
+import { Sparkles, Feather, Shield } from 'lucide-react';
+import { SectionHeading, Card } from '../components/ui';
 import { SmartImage } from '../components/SmartImage';
 import { api } from '../services/mockApi';
 
@@ -11,6 +11,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { AnimatedLogo } from '../components/AnimatedLogo';
 
 const m = motion as any;
+
+const HERO_CTA_BASE =
+  'relative inline-flex items-center justify-center gap-2 min-w-[180px] min-h-[48px] px-6 py-3.5 sm:py-4 text-base sm:text-lg font-medium tracking-wide rounded-xl overflow-hidden shadow-lg hover:shadow-xl transition duration-[160ms] ease-emil-out active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-brand-dark';
 
 const Home: React.FC = () => {
   const [showStyleMatcher, setShowStyleMatcher] = useState(false);
@@ -36,7 +39,7 @@ const Home: React.FC = () => {
   return (
     <div className="min-h-screen bg-brand-dark text-white overflow-x-hidden font-sans">
       {/* Hero Section */}
-      <section className="relative h-[90vh] flex items-center justify-center">
+      <section className="relative min-h-[calc(100svh-5rem)] py-8 md:py-12 flex items-center justify-center">
         {/* Background - Optimized Image */}
         <div className="absolute inset-0 z-0 overflow-hidden">
           <SmartImage
@@ -51,54 +54,48 @@ const Home: React.FC = () => {
           <div className="absolute inset-0 bg-radial-vignette opacity-40 pointer-events-none"></div>
         </div>
 
-        <div className="container mx-auto px-6 relative z-10 text-center">
-          <m.div
-            initial={{ opacity: 0, transform: "translateY(20px)" }}
-            animate={{ opacity: 1, transform: "translateY(0px)" }}
-            transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-            className="will-change-transform"
-          >
-            <AnimatedLogo className="w-56 md:w-80 h-auto mx-auto mb-10 text-brand-primary drop-shadow-[0_0_15px_rgba(212,181,133,0.3)]" />
+        <div className="container mx-auto px-4 sm:px-6 relative z-10 text-center">
+          <div>
+            <AnimatedLogo className="w-44 sm:w-56 md:w-72 lg:w-80 mx-auto mb-6 md:mb-8 text-brand-primary drop-shadow-[0_0_15px_rgba(212,181,133,0.3)]" />
 
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-dark/60 backdrop-blur-md border border-white/20 mb-8 shadow-lg">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-dark/60 backdrop-blur-md border border-white/20 mb-5 md:mb-6 shadow-lg">
               <Sparkles className="w-3 h-3 text-brand-primary" aria-hidden="true" />
               <span className="text-xs uppercase tracking-widest text-slate-200 font-medium">אומנות הגוף והנפש</span>
             </div>
-            <h1 className="text-5xl md:text-8xl font-serif mb-6 leading-tight text-white tracking-tight drop-shadow-2xl">
+            <h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-serif mb-4 md:mb-6 leading-tight text-white tracking-tight drop-shadow-2xl">
               הסטודיו של <span className="text-brand-primary italic">יובל</span>
             </h1>
-            <p className="text-white text-lg md:text-2xl font-light max-w-2xl mx-auto mb-10 leading-relaxed drop-shadow-lg text-shadow-sm">
+            <p className="text-white text-base sm:text-lg md:text-2xl font-light max-w-2xl mx-auto mb-7 md:mb-9 leading-relaxed drop-shadow-lg text-shadow-sm">
               חלל אינטימי ומקצועי המוקדש לאסתטיקה ודיוק.
               <br className="hidden md:block" /> אנו מזמינים אותך לחוויה של יופי, סטריליות ורוגע.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link to="/booking">
-                <Button variant="primary" className="min-w-[180px] text-lg py-4 shadow-xl shadow-brand-primary/20">
-                  הזמן תור
-                </Button>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+              <Link
+                to="/booking"
+                className={`${HERO_CTA_BASE} bg-brand-primary text-brand-dark hover:bg-brand-primaryHover shadow-xl shadow-brand-primary/20`}
+              >
+                הזמן תור
               </Link>
-              <Link to="/services">
-                <Button variant="outline" className="min-w-[180px] text-lg py-4 bg-brand-dark/40 backdrop-blur-sm border-white/30 text-white hover:bg-white/20">
-                  גלה את השירותים
-                </Button>
+              <Link
+                to="/services"
+                className={`${HERO_CTA_BASE} bg-brand-dark/40 backdrop-blur-sm border border-white/30 text-white hover:bg-white/20`}
+              >
+                גלה את השירותים
               </Link>
               {showStyleMatcher && (
-                <Link to="/style-matcher">
-                  <Button variant="outline" className="min-w-[180px] text-lg py-4 border-brand-primary/50 text-brand-primary bg-brand-primary/5 hover:bg-brand-primary/10 flex items-center justify-center gap-2">
-                    <Sparkles className="w-5 h-5" aria-hidden="true" /> סטייל מאצ'ר
-                  </Button>
+                <Link
+                  to="/style-matcher"
+                  className={`${HERO_CTA_BASE} border border-brand-primary/50 text-brand-primary bg-brand-primary/5 hover:bg-brand-primary/10`}
+                >
+                  <Sparkles className="w-5 h-5" aria-hidden="true" /> סטייל מאצ'ר
                 </Link>
               )}
             </div>
 
             {!user && (
-              <m.div 
-                initial={{ opacity: 0 }} 
-                animate={{ opacity: 1 }} 
-                transition={{ delay: 0.8, duration: 0.5 }}
-                className="mt-8 flex justify-center"
-              >
-                <button 
+              <div className="mt-6 md:mt-8 flex justify-center">
+                <button
+                  type="button"
                   onClick={async () => {
                     try {
                       await signInWithGoogle();
@@ -107,15 +104,14 @@ const Home: React.FC = () => {
                       console.error('Google Sign-In failed:', err);
                     }
                   }}
-                  className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full border border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                  className="flex items-center gap-2 min-h-[44px] text-sm text-slate-400 hover:text-white transition-colors bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full border border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
                   כניסה לאזור אישי עם Google
                 </button>
-              </m.div>
+              </div>
             )}
-
-          </m.div>
+          </div>
         </div>
       </section>
 
