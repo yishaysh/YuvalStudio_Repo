@@ -54,6 +54,7 @@ export const AccessibilityMenu = () => {
             {/* Main Toggle Button */}
             <button
                 type="button"
+                data-a11y-trigger="true"
                 onClick={handleToggleMenu}
                 className={`a11y-menu-trigger w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-2xl transition-[background-color,border-color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] focus:outline-none focus:ring-4 focus:ring-brand-primary/50 ${
                     isOpen ? 'bg-brand-surface border border-white/10 text-white' : 'bg-brand-primary text-brand-dark hover:scale-[1.03]'
@@ -69,6 +70,7 @@ export const AccessibilityMenu = () => {
                 {isOpen && (
                     <motion.div
                         ref={panelRef}
+                        data-a11y-dialog="true"
                         role="dialog"
                         aria-modal="true"
                         aria-label="תפריט התאמות נגישות"
@@ -77,49 +79,49 @@ export const AccessibilityMenu = () => {
                         animate={{ opacity: 1, transform: "scale(1) translateY(0px)" }}
                         exit={{ opacity: 0, transform: anchorMode === 'top-left' ? "scale(0.95) translateY(-12px)" : "scale(0.95) translateY(12px)" }}
                         transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-                        className={`absolute z-[125] bg-brand-surface/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden focus:outline-none ${
+                        className={`absolute z-[125] bg-brand-surface/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden focus:outline-none w-[min(22rem,calc(100vw-1.5rem))] ${
                             anchorMode === 'top-left'
-                                ? 'top-12 left-0 w-[min(20rem,calc(100vw-1.5rem))] origin-top-left'
-                                : 'bottom-16 right-0 w-[min(20rem,calc(100vw-2rem))] origin-bottom-right'
+                                ? 'top-12 left-0 origin-top-left'
+                                : 'bottom-16 right-0 origin-bottom-right'
                         }`}
                     >
                         {/* Header */}
-                        <div className="flex items-center justify-between p-4 border-b border-white/10 bg-brand-dark/50">
-                            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                                <Settings2 className="w-5 h-5 text-brand-primary" />
-                                התאמות נגישות
+                        <div className="flex items-center justify-between gap-2 p-4 border-b border-white/10 bg-brand-dark/50">
+                            <h2 className="text-lg font-bold text-white flex items-center gap-2 min-w-0">
+                                <Settings2 className="w-5 h-5 text-brand-primary shrink-0" />
+                                <span className="min-w-0 leading-snug whitespace-normal">התאמות נגישות</span>
                             </h2>
                             <button
                                 type="button"
                                 onClick={closeMenu}
-                                className="p-2 hover:bg-white/10 text-slate-400 hover:text-white rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                                className="shrink-0 min-w-[44px] min-h-[44px] p-2 flex items-center justify-center hover:bg-white/10 text-slate-400 hover:text-white rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                 aria-label="סגור תפריט נגישות"
                             >
-                                <X className="w-5 h-5" />
+                                <X className="w-5 h-5 shrink-0" />
                             </button>
                         </div>
 
                         {/* Content */}
-                        <div className="p-4 max-h-[60vh] overflow-y-auto space-y-4 custom-scrollbar">
+                        <div className="p-4 max-h-[65vh] overflow-y-auto space-y-4 custom-scrollbar">
                             
                             {/* Font Size controls */}
                             <div className="bg-white/5 rounded-xl p-3">
-                                <span className="text-sm font-medium text-slate-300 mb-2 block">גודל טקסט: {Math.round(settings.fontSize * 100)}%</span>
-                                <div className="flex gap-2">
+                                <span className="text-sm font-medium text-slate-300 mb-2 block leading-snug">גודל טקסט: {Math.round(settings.fontSize * 100)}%</span>
+                                <div className="flex flex-wrap gap-2">
                                     <button
                                         type="button"
                                         onClick={handleZoomIn}
-                                        className="flex-1 flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white p-2 rounded-lg transition-colors"
+                                        className="flex-1 min-w-[4.5rem] min-h-[44px] flex items-center justify-center gap-1.5 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white px-2.5 py-2 rounded-lg transition-colors whitespace-normal text-right leading-snug"
                                         disabled={settings.fontSize >= 1.4}
                                         aria-label="הגדל טקסט"
                                     >
-                                        <ZoomIn className="w-4 h-4" />
-                                        <span>הגדל</span>
+                                        <ZoomIn className="w-4 h-4 shrink-0" />
+                                        <span className="min-w-0">הגדל</span>
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => updateSetting('fontSize', 1)}
-                                        className="w-10 flex items-center justify-center bg-white/5 hover:bg-white/10 text-white rounded-lg transition-colors border border-white/10"
+                                        className="min-w-[3.75rem] min-h-[44px] px-2.5 py-2 flex items-center justify-center bg-white/5 hover:bg-white/10 text-white rounded-lg transition-colors border border-white/10 whitespace-normal leading-snug shrink-0"
                                         aria-label="אפס גודל טקסט"
                                     >
                                         100%
@@ -127,12 +129,12 @@ export const AccessibilityMenu = () => {
                                     <button
                                         type="button"
                                         onClick={handleZoomOut}
-                                        className="flex-1 flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white p-2 rounded-lg transition-colors"
+                                        className="flex-1 min-w-[4.5rem] min-h-[44px] flex items-center justify-center gap-1.5 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white px-2.5 py-2 rounded-lg transition-colors whitespace-normal text-right leading-snug"
                                         disabled={settings.fontSize <= 1}
                                         aria-label="הקטן טקסט"
                                     >
-                                        <ZoomOut className="w-4 h-4" />
-                                        <span>הקטן</span>
+                                        <ZoomOut className="w-4 h-4 shrink-0" />
+                                        <span className="min-w-0">הקטן</span>
                                     </button>
                                 </div>
                             </div>
@@ -184,10 +186,10 @@ export const AccessibilityMenu = () => {
                                         resetSettings();
                                         closeMenu();
                                     }}
-                                    className="w-full flex items-center justify-center gap-2 py-2.5 text-slate-400 hover:text-white hover:bg-white/5 rounded-xl transition-colors font-medium text-sm"
+                                    className="w-full min-h-[44px] px-3 flex items-center justify-center gap-2 py-2.5 text-slate-400 hover:text-white hover:bg-white/5 rounded-xl transition-colors font-medium text-sm whitespace-normal text-right leading-snug"
                                 >
-                                    <RefreshCcw className="w-4 h-4" />
-                                    איפוס כל ההגדרות
+                                    <RefreshCcw className="w-4 h-4 shrink-0" />
+                                    <span className="min-w-0">איפוס כל ההגדרות</span>
                                 </button>
                                 <button
                                     type="button"
@@ -195,9 +197,9 @@ export const AccessibilityMenu = () => {
                                         navigate('/accessibility-statement');
                                         closeMenu();
                                     }}
-                                    className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20 rounded-xl transition-colors font-medium text-sm border border-brand-primary/20"
+                                    className="w-full min-h-[44px] px-3 flex items-center justify-center gap-2 py-2.5 bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20 rounded-xl transition-colors font-medium text-sm border border-brand-primary/20 whitespace-normal text-right leading-snug"
                                 >
-                                    הצהרת נגישות מרכזית
+                                    <span className="min-w-0">הצהרת נגישות מרכזית</span>
                                 </button>
                             </div>
                         </div>
@@ -214,7 +216,7 @@ const ToggleRow = ({ active, onClick, icon, label, description }: { active: bool
         <button
             type="button"
             onClick={onClick}
-            className={`w-full text-right flex items-center gap-3 p-3 rounded-xl border transition-colors ${
+            className={`w-full min-h-[44px] whitespace-normal text-right leading-snug flex items-center gap-3 p-3 rounded-xl border transition-colors ${
                 active 
                 ? 'bg-brand-primary/10 border-brand-primary/30 text-white' 
                 : 'bg-white/5 border-transparent hover:bg-white/10 text-slate-300'
@@ -224,11 +226,11 @@ const ToggleRow = ({ active, onClick, icon, label, description }: { active: bool
             <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${active ? 'bg-brand-primary text-brand-dark' : 'bg-white/10 text-slate-400'}`}>
                 {icon}
             </div>
-            <div className="flex-1 flex flex-col">
-                <span className="font-semibold text-sm">{label}</span>
-                <span className="text-xs text-slate-400 mt-0.5">{description}</span>
+            <div className="min-w-0 flex-1 flex flex-col text-right">
+                <span className="font-semibold text-sm leading-snug break-words">{label}</span>
+                <span className="text-xs text-slate-400 mt-0.5 leading-snug break-words">{description}</span>
             </div>
-            <div className={`w-10 h-6 rounded-full flex items-center p-1 transition-colors ${active ? 'bg-brand-primary' : 'bg-white/20'}`}>
+            <div className={`w-10 h-6 rounded-full flex items-center p-1 transition-colors shrink-0 ${active ? 'bg-brand-primary' : 'bg-white/20'}`}>
                 <div className={`w-4 h-4 bg-white rounded-full transition-transform ${active ? '-translate-x-4 shadow-sm' : 'translate-x-0'}`} />
             </div>
         </button>

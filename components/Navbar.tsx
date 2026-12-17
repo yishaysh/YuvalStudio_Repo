@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Lock, User, Sparkles, ShoppingBag } from 'lucide-react';
+import { Menu, X, User, Sparkles, ShoppingBag } from 'lucide-react';
 import { api } from '../services/mockApi';
 import { useAuth } from '../contexts/AuthContext';
 import { useJewelryCart } from '../contexts/JewelryCartContext';
@@ -61,10 +61,10 @@ export const Navbar: React.FC = () => {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className="text-sm font-medium text-slate-400 hover:text-white transition-colors relative group"
+                  className="py-2 text-sm font-medium text-slate-400 hover:text-white transition-colors relative group"
                 >
                   {item.label}
-                  <span className="absolute -bottom-1 left-0 w-full h-[1px] bg-brand-primary scale-x-0 origin-right transition-transform duration-200 ease-emil-out group-hover:scale-x-100"></span>
+                  <span className="absolute bottom-0.5 left-0 w-full h-[1px] bg-brand-primary scale-x-0 origin-right transition-transform duration-200 ease-emil-out group-hover:scale-x-100"></span>
                 </Link>
               ))}
             </div>
@@ -75,7 +75,7 @@ export const Navbar: React.FC = () => {
               to="/booking"
               className="px-6 py-2.5 bg-brand-primary text-brand-dark font-medium rounded-full hover:bg-brand-primaryHover transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] shadow-lg shadow-brand-primary/10"
             >
-              הזמן תור
+              הזמיני תור
             </Link>
 
             {/* Desktop Cart Button */}
@@ -94,7 +94,7 @@ export const Navbar: React.FC = () => {
               )}
             </button>
 
-            {/* Admin / User Area */}
+            {/* User Area */}
             {user ? (
               <Link
                 to="/dashboard"
@@ -115,15 +115,6 @@ export const Navbar: React.FC = () => {
                 <User className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
-
-            <Link
-              to="/admin"
-              title="כניסת מנהל"
-              aria-label="כניסת מנהל"
-              className="w-10 h-10 flex items-center justify-center rounded-full text-slate-500 hover:text-brand-primary hover:bg-white/5 transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-            </Link>
           </div>
 
           {/* Mobile Controls */}
@@ -193,7 +184,7 @@ export const Navbar: React.FC = () => {
                   <Link to="/" className="text-2xl font-serif text-white hover:text-brand-primary transition-colors">דף הבית</Link>
                 </m.div>
                 <m.div initial={{ opacity: 0, transform: 'translateY(-8px)' }} animate={{ opacity: 1, transform: 'translateY(0px)' }} transition={{ ease: [0.23, 1, 0.32, 1], duration: 0.2, delay: 0.04 * 1 }}>
-                  <Link to="/booking" className="text-2xl font-serif text-white hover:text-brand-primary transition-colors">הזמן תור</Link>
+                  <Link to="/booking" className="text-2xl font-serif text-white hover:text-brand-primary transition-colors">הזמיני תור</Link>
                 </m.div>
                 <m.div initial={{ opacity: 0, transform: 'translateY(-8px)' }} animate={{ opacity: 1, transform: 'translateY(0px)' }} transition={{ ease: [0.23, 1, 0.32, 1], duration: 0.2, delay: 0.04 * 2 }}>
                   <Link to="/services" className="text-2xl font-serif text-white hover:text-brand-primary transition-colors">שירותים ומחירים</Link>
@@ -240,14 +231,6 @@ export const Navbar: React.FC = () => {
                       התחברות
                     </button>
                   )}
-                </m.div>
-                <m.div initial={{ opacity: 0, transform: 'translateY(-8px)' }} animate={{ opacity: 1, transform: 'translateY(0px)' }} transition={{ ease: [0.23, 1, 0.32, 1], duration: 0.2, delay: 0.04 * 7 }}>
-                  <Link
-                    to="/admin"
-                    className="text-sm text-slate-500 hover:text-white border border-white/10 px-6 py-2 rounded-full transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97]"
-                  >
-                    כניסת מנהל
-                  </Link>
                 </m.div>
               </div>
             </m.div>

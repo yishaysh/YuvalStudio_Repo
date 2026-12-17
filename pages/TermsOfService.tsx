@@ -5,7 +5,7 @@ import { Card } from '../components/ui';
 import { DEFAULT_STUDIO_DETAILS } from '../constants';
 import { api } from '../services/mockApi';
 import { getStudioWhatsAppPhone } from '../services/notifications';
-import { LEGAL_DRAFT_NOTICE, LEGAL_REVISION_DATE_HE } from '../shared/release';
+import { LEGAL_REVISION_DATE_HE } from '../shared/release';
 
 export const TermsOfService: React.FC = () => {
   const navigate = useNavigate();
@@ -51,7 +51,6 @@ export const TermsOfService: React.FC = () => {
               <div className="inline-block px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-slate-400">
                 עדכון אחרון: {LEGAL_REVISION_DATE_HE}
               </div>
-              <p className="text-[11px] text-amber-300/80 max-w-xl mx-auto">{LEGAL_DRAFT_NOTICE}</p>
             </header>
 
             <div className="space-y-8 text-slate-300 leading-relaxed text-right text-base">

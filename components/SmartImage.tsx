@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 
 interface SmartImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src: string;
   alt: string;
   className?: string;
+  imgClassName?: string;
   priority?: boolean;
+  fit?: 'cover' | 'contain';
 }
 
 function buildCloudinaryVariant(src: string, width: number): string {
@@ -33,13 +35,16 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   src,
   alt,
   className = '',
+  imgClassName = '',
   priority = false,
+  fit = 'cover',
   sizes,
   srcSet,
   ...props
 }) => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   const isCloudinary = Boolean(src && src.includes('res.cloudinary.com/') && src.includes('/image/upload/'));
   const resolvedSrc = isCloudinary ? buildCloudinaryVariant(src, 800) : src;
@@ -50,6 +55,20 @@ export const SmartImage: React.FC<SmartImageProps> = ({
       : undefined);
   const resolvedSizes =
     sizes || (resolvedSrcSet ? '(max-width: 640px) 95vw, (max-width: 1024px) 50vw, 33vw' : undefined);
+
+  useEffect(() => {
+    setIsLoaded(false);
+    setError(false);
+  }, [src]);
+
+  useEffect(() => {
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setIsLoaded(true);
+    }
+  }, [resolvedSrc]);
+
+  const fitClass = fit === 'contain' ? 'object-contain' : 'object-cover';
+  const fetchPriorityAttr = priority ? ({ fetchpriority: 'high' } as Record<string, string>) : {};
 
   return (
     <div className={`relative overflow-hidden bg-brand-surface/50 ${className}`}>
@@ -68,6 +87,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
         </div>
       ) : (
         <img
+          ref={imgRef}
           src={resolvedSrc}
           srcSet={resolvedSrcSet}
           sizes={resolvedSizes}
@@ -76,7 +96,8 @@ export const SmartImage: React.FC<SmartImageProps> = ({
           decoding="async"
           onLoad={() => setIsLoaded(true)}
           onError={() => setError(true)}
-          className={`w-full h-full object-cover transition-opacity duration-500 ease-out will-change-opacity ${isLoaded ? 'opacity-100' : 'opacity-0'} ${className}`}
+          className={`w-full h-full ${fitClass} transition-opacity duration-500 ease-out will-change-opacity ${isLoaded ? 'opacity-100' : 'opacity-0'} ${imgClassName}`}
+          {...fetchPriorityAttr}
           {...props}
         />
       )}

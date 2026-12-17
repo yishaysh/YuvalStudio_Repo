@@ -2,10 +2,13 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, Feather, Shield } from 'lucide-react';
+import { Sparkles, Feather, Shield, CalendarClock, MessageCircle } from 'lucide-react';
 import { SectionHeading, Card } from '../components/ui';
 import { SmartImage } from '../components/SmartImage';
 import { api } from '../services/mockApi';
+import { getStudioWhatsAppPhone } from '../services/notifications';
+import { DEFAULT_STUDIO_DETAILS } from '../constants';
+import { isStudioCompletelyClosed } from '../shared/availability';
 
 import { useAuth } from '../contexts/AuthContext';
 import { AnimatedLogo } from '../components/AnimatedLogo';
@@ -19,12 +22,20 @@ const Home: React.FC = () => {
   const [showStyleMatcher, setShowStyleMatcher] = useState(false);
   const [storyTitle, setStoryTitle] = useState<string>('');
   const [storyBody, setStoryBody] = useState<string>('');
+  const [isCalendarClosed, setIsCalendarClosed] = useState(false);
+  const [studioPhone, setStudioPhone] = useState(DEFAULT_STUDIO_DETAILS.phone);
   const { user, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     api.getBootstrap().then(boot => {
       setShowStyleMatcher(boot.settings.enable_style_matcher === true);
+      if (boot.settings.working_hours) {
+        setIsCalendarClosed(isStudioCompletelyClosed(boot.settings.working_hours));
+      }
+      if (boot.settings.studio_details?.phone) {
+        setStudioPhone(boot.settings.studio_details.phone);
+      }
       const storyTitleFromDetails = boot.settings.studio_details?.studio_story_title;
       const storyBodyFromDetails = boot.settings.studio_details?.studio_story_body;
       if (storyTitleFromDetails) {
@@ -35,6 +46,8 @@ const Home: React.FC = () => {
       }
     }).catch(() => {});
   }, []);
+
+  const waPhone = getStudioWhatsAppPhone(studioPhone);
 
   return (
     <div className="min-h-screen bg-brand-dark text-white overflow-x-hidden font-sans">
@@ -63,24 +76,44 @@ const Home: React.FC = () => {
               <span className="text-xs uppercase tracking-widest text-slate-200 font-medium">אומנות הגוף והנפש</span>
             </div>
             <h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-serif mb-4 md:mb-6 leading-tight text-white tracking-tight drop-shadow-2xl">
-              הסטודיו של <span className="text-brand-primary italic">יובל</span>
+              הסטודיו של{' '}<span className="text-brand-primary italic">יובל</span>
             </h1>
             <p className="text-white text-base sm:text-lg md:text-2xl font-light max-w-2xl mx-auto mb-7 md:mb-9 leading-relaxed drop-shadow-lg text-shadow-sm">
               חלל אינטימי ומקצועי המוקדש לאסתטיקה ודיוק.
-              <br className="hidden md:block" /> אנו מזמינים אותך לחוויה של יופי, סטריליות ורוגע.
+              <br className="hidden md:block" /> מוזמנת לחוויה של יופי, סטריליות ורוגע.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+            {isCalendarClosed && (
+              <div
+                role="status"
+                className="max-w-2xl mx-auto mb-6 px-4 py-3 rounded-2xl bg-amber-500/15 border border-amber-400/30 backdrop-blur-md text-amber-100 text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-lg"
+              >
+                <CalendarClock className="w-5 h-5 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>יומן התורים האונליין סגור זמנית — ניתן לתאם בוואטסאפ או להצטרף לרשימת ההמתנה</span>
+              </div>
+            )}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 flex-wrap">
               <Link
                 to="/booking"
                 className={`${HERO_CTA_BASE} bg-brand-primary text-brand-dark hover:bg-brand-primaryHover shadow-xl shadow-brand-primary/20`}
               >
-                הזמן תור
+                {isCalendarClosed ? 'רשימת המתנה / תיאום תור' : 'הזמיני תור'}
               </Link>
+              {isCalendarClosed && waPhone && (
+                <a
+                  href={`https://wa.me/${waPhone}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${HERO_CTA_BASE} bg-emerald-500/20 backdrop-blur-sm border border-emerald-400/40 text-emerald-100 hover:bg-emerald-500/30`}
+                >
+                  <MessageCircle className="w-5 h-5" aria-hidden="true" />
+                  תיאום בוואטסאפ
+                </a>
+              )}
               <Link
                 to="/services"
                 className={`${HERO_CTA_BASE} bg-brand-dark/40 backdrop-blur-sm border border-white/30 text-white hover:bg-white/20`}
               >
-                גלה את השירותים
+                גלי את השירותים
               </Link>
               {showStyleMatcher && (
                 <Link
@@ -122,7 +155,7 @@ const Home: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {[
-            { icon: Shield, title: 'בטיחות מעל הכל', desc: 'סטריליזציה ברמה רפואית ומחטים חד-פעמיות לכל לקוח.' },
+            { icon: Shield, title: 'בטיחות מעל הכל', desc: 'סטריליזציה ברמה רפואית ומחטים חד-פעמיות לכל לקוחה.' },
             { icon: Feather, title: 'מגע עדין', desc: 'טכניקות ניקוב מדויקות להפחתת אי-נוחות ולתמיכה בהחלמה תקינה.' },
             { icon: Sparkles, title: 'תכשיטי יוקרה', desc: 'קולקציית זהב 14K וטיטניום ASTM F-136 המותאמת אישית לאנטומיה שלך.' }
           ].map((item, i) => (

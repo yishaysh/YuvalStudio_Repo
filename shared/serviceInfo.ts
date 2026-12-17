@@ -37,3 +37,102 @@ export function getPainDisplay(
     label: `${clamped}/10`,
   };
 }
+
+const SERVICE_FALLBACK_ENTRIES: Array<{
+  keywords: string[];
+  info: { description: string; healingTime: string };
+}> = [
+  {
+    keywords: ['אליקס', 'הליקס', 'helix'],
+    info: {
+      description: 'ניקוב בסחוס העליון של האוזן באמצעות מחט סטרילית חד-פעמית ותכשיט טיטניום רפואי.',
+      healingTime: '6–9 חודשים',
+    },
+  },
+  {
+    keywords: ['פלאט', 'flat'],
+    info: {
+      description: 'ניקוב באזור הסחוס השטוח של האפרכסת, מושלם לעגילים מעוצבים ונקודתיים.',
+      healingTime: '6–9 חודשים',
+    },
+  },
+  {
+    keywords: ['קונץ', 'conch'],
+    info: {
+      description: 'ניקוב במרכז אפרכסת האוזן, מתאים לחישוק עוטף או עגיל נקודתי בולט.',
+      healingTime: '6–9 חודשים',
+    },
+  },
+  {
+    keywords: ['דיית', 'daith'],
+    info: {
+      description: 'ניקוב בקפל הסחוס הפנימי של האוזן, אידיאלי לחישוקי קליק מעוצבים.',
+      healingTime: '6–12 חודשים',
+    },
+  },
+  {
+    keywords: ['טרגוס', 'tragus'],
+    info: {
+      description: 'ניקוב בסחוס הקטן בקדמת האוזן למראה עדין ונקי.',
+      healingTime: '4–8 חודשים',
+    },
+  },
+  {
+    keywords: ['רוק', 'rook'],
+    info: {
+      description: 'ניקוב בקפל הסחוס העליון הפנימי של האוזן עם תכשיט בננה מעוקל.',
+      healingTime: '6–12 חודשים',
+    },
+  },
+];
+
+/**
+ * Returns curated Hebrew description and estimated healing time fallbacks
+ * for common studio piercing services when database metadata is blank.
+ */
+export function getServiceFallbackInfo(
+  name?: string | null
+): { description: string; healingTime: string } | null {
+  if (typeof name !== 'string') return null;
+  const normalized = name.trim().toLowerCase().replace(/[׳']/g, '');
+  if (!normalized) return null;
+
+  for (const entry of SERVICE_FALLBACK_ENTRIES) {
+    if (entry.keywords.some((kw) => normalized.includes(kw))) {
+      return entry.info;
+    }
+  }
+
+  return null;
+}
+
+const AFTERCARE_NAME_KEYWORDS = ['מי מלח', 'ספריי', 'חיטוי', 'saline'];
+
+const CATEGORY_HE_MAP: Record<string, string> = {
+  ear: 'אוזן',
+  face: 'פנים',
+  body: 'גוף',
+  jewelry: 'תכשיט',
+  aftercare: 'טיפוח והחלמה',
+  care: 'טיפוח והחלמה',
+};
+
+/**
+ * Translates raw English service/product categories into Hebrew UI labels,
+ * reclassifying saline/aftercare products into the aftercare category.
+ */
+export function translateCategoryHe(
+  category?: string | null,
+  itemName?: string | null
+): string {
+  const normalizedName = typeof itemName === 'string' ? itemName.trim().toLowerCase() : '';
+  if (normalizedName && AFTERCARE_NAME_KEYWORDS.some((kw) => normalizedName.includes(kw))) {
+    return 'טיפוח והחלמה';
+  }
+
+  const rawCategory = typeof category === 'string' ? category.trim() : '';
+  if (!rawCategory) return 'תכשיט';
+
+  const mapped = CATEGORY_HE_MAP[rawCategory.toLowerCase()];
+  return mapped || rawCategory;
+}

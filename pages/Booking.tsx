@@ -299,13 +299,13 @@ const SignaturePad: React.FC<{ onSave: (data: string) => void, onClear: () => vo
                 <button
                     onClick={clearCanvas}
                     type="button"
-                    aria-label="נקה משטח חתימה"
+                    aria-label="נקי משטח חתימה"
                     className="absolute top-2 left-2 p-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                 >
                     <Eraser className="w-4 h-4" />
                 </button>
             </div>
-            <p className="text-[10px] text-slate-500 text-center uppercase tracking-widest">חתום בתוך התיבה</p>
+            <p className="text-[10px] text-slate-500 text-center uppercase tracking-widest">חתמי בתוך התיבה</p>
         </div>
     );
 };
@@ -329,7 +329,7 @@ const TicketSummary: React.FC<any> = ({
                                     <button
                                         type="button"
                                         onClick={(e) => { e.stopPropagation(); onToggleService(s); }}
-                                        aria-label={`הסר טיפול ${s.name}`}
+                                        aria-label={`הסירי טיפול ${s.name}`}
                                         className="text-red-400 hover:text-red-300 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                     >
                                         <Trash2 className="w-4 h-4" />
@@ -352,7 +352,7 @@ const TicketSummary: React.FC<any> = ({
                                     <button
                                         type="button"
                                         onClick={() => onToggleJewelry(item)}
-                                        aria-label={`הסר תכשיט ${item.name}`}
+                                        aria-label={`הסירי תכשיט ${item.name}`}
                                         className="text-red-400 hover:text-red-300 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                     >
                                         <Trash2 className="w-4 h-4" />
@@ -374,7 +374,7 @@ const TicketSummary: React.FC<any> = ({
                         <Sparkles className="w-3 h-3" /> {result.style_summary || "המלצת הסטייליסט"}
                     </div>
                     <div className="text-[10px] text-slate-400 leading-relaxed">
-                        {result.recommendations.length} המלצות זוהו. לחץ לפרטים.
+                        {result.recommendations.length} המלצות זוהו. לחצי לפרטים.
                     </div>
                 </div>
             )}
@@ -386,56 +386,60 @@ const TicketSummary: React.FC<any> = ({
                 <div className="font-medium text-white text-lg">{formatDateKeyLong(selectedDateKey)}</div>
                 <div className="text-slate-300 flex justify-between">
                     <span>{selectedSlot || '--:--'}</span>
-                    <span className="text-xs text-slate-500 mt-1">({totalDuration || 30} דק')</span>
+                    <span className="text-xs text-slate-500 mt-1">({selectedServices.length === 0 ? 0 : totalDuration} דק')</span>
                 </div>
             </div>
 
-            <div className="w-full h-[1px] bg-white/10 border-t border-dashed border-white/20"></div>
+            {(step >= BookingStep.DETAILS || appliedCoupon || referralCode) && (
+                <>
+                    <div className="w-full h-[1px] bg-white/10 border-t border-dashed border-white/20"></div>
 
-            <div className="space-y-3">
-                {appliedCoupon ? (
-                    <div className="flex justify-between items-center bg-brand-primary/10 p-2 rounded-lg border border-brand-primary/20">
-                        <div className="flex items-center gap-2">
-                            <Ticket className="w-4 h-4 text-brand-primary" />
-                            <span className="text-sm text-brand-primary font-medium">{appliedCoupon.code}</span>
-                        </div>
-                        {!readOnly && (
-                            <button type="button" onClick={onClearCoupon} aria-label="הסר קופון" className="text-slate-500 hover:text-white"><X className="w-4 h-4" /></button>
+                    <div className="space-y-3">
+                        {appliedCoupon ? (
+                            <div className="flex justify-between items-center bg-brand-primary/10 p-2 rounded-lg border border-brand-primary/20">
+                                <div className="flex items-center gap-2">
+                                    <Ticket className="w-4 h-4 text-brand-primary" />
+                                    <span className="text-sm text-brand-primary font-medium">{appliedCoupon.code}</span>
+                                </div>
+                                {!readOnly && (
+                                    <button type="button" onClick={onClearCoupon} aria-label="הסירי קופון" className="text-slate-500 hover:text-white"><X className="w-4 h-4" /></button>
+                                )}
+                            </div>
+                        ) : step >= BookingStep.DETAILS ? (
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    placeholder="קוד קופון"
+                                    aria-label="קוד קופון"
+                                    className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-600 outline-none focus:border-brand-primary/30 uppercase disabled:opacity-50"
+                                    value={couponCode}
+                                    onChange={(e) => onSetCouponCode(e.target.value)}
+                                    disabled={readOnly || (selectedServices.length === 0 && selectedJewelry.length === 0)}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={onApplyCoupon}
+                                    disabled={readOnly || !couponCode || isCheckingCoupon || (selectedServices.length === 0 && selectedJewelry.length === 0)}
+                                    className="px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-lg text-sm border border-white/10 disabled:opacity-50"
+                                >
+                                    {isCheckingCoupon ? <Loader2 className="w-4 h-4 animate-spin" /> : 'הפעילי'}
+                                </button>
+                            </div>
+                        ) : null}
+                        {step >= BookingStep.DETAILS && couponError && !readOnly && <p className="text-xs text-red-400">{couponError}</p>}
+
+                        {/* Show Referral Discount Info if active and no coupon applied */}
+                        {referralCode && !appliedCoupon && (
+                            <div className="mt-3 p-3 bg-brand-primary/10 border border-brand-primary/30 rounded-lg flex items-start gap-2">
+                                <Sparkles className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
+                                <div className="text-xs text-slate-300">
+                                    <span className="font-bold text-brand-primary">הטבת חברה:</span> זיהינו שהגעת דרך המלצה של חברה! הופעלה 10% הנחה על ההזמנה שלך.
+                                </div>
+                            </div>
                         )}
                     </div>
-                ) : (
-                    <div className="flex gap-2">
-                        <input
-                            type="text"
-                            placeholder="קוד קופון"
-                            aria-label="קוד קופון"
-                            className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-600 outline-none focus:border-brand-primary/30 uppercase disabled:opacity-50"
-                            value={couponCode}
-                            onChange={(e) => onSetCouponCode(e.target.value)}
-                            disabled={readOnly || (selectedServices.length === 0 && selectedJewelry.length === 0)}
-                        />
-                        <button
-                            type="button"
-                            onClick={onApplyCoupon}
-                            disabled={readOnly || !couponCode || isCheckingCoupon || (selectedServices.length === 0 && selectedJewelry.length === 0)}
-                            className="px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-lg text-sm border border-white/10 disabled:opacity-50"
-                        >
-                            {isCheckingCoupon ? <Loader2 className="w-4 h-4 animate-spin" /> : 'הפעל'}
-                        </button>
-                    </div>
-                )}
-                {couponError && !readOnly && <p className="text-xs text-red-400">{couponError}</p>}
-
-                {/* Show Referral Discount Info if active and no coupon applied */}
-                {referralCode && !appliedCoupon && (
-                    <div className="mt-3 p-3 bg-brand-primary/10 border border-brand-primary/30 rounded-lg flex items-start gap-2">
-                        <Sparkles className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
-                        <div className="text-xs text-slate-300">
-                            <span className="font-bold text-brand-primary">הטבת חברה:</span> זיהינו שהגעת דרך המלצה של חברה! הופעלה 10% הנחה על ההזמנה שלך.
-                        </div>
-                    </div>
-                )}
-            </div>
+                </>
+            )}
 
             <div>
                 {discountAmount > 0 && (
@@ -490,7 +494,7 @@ const Booking: React.FC = () => {
     const [waitlistName, setWaitlistName] = useState('');
     const [waitlistNotes, setWaitlistNotes] = useState('');
     const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
-    const [waitlistError, setWaitlistError] = useState<string | null>(null);
+    const [waitlistErrors, setWaitlistErrors] = useState<{ name?: string; phone?: string; general?: string }>({});
     const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
 
     // Parental Consent State
@@ -638,7 +642,7 @@ const Booking: React.FC = () => {
             } catch (e: any) {
                 if (cancelled) return;
                 console.error("Failed to initialize booking:", e);
-                setInitError(e?.message || 'לא הצלחנו לטעון את נתוני התורים כרגע. נסה שוב.');
+                setInitError(e?.message || 'לא הצלחנו לטעון את נתוני התורים כרגע. נסי שוב.');
             } finally {
                 if (!cancelled) {
                     setIsLoadingBootstrap(false);
@@ -860,7 +864,7 @@ const Booking: React.FC = () => {
     useEffect(() => {
         setSelectedSlot(null);
         setWaitlistSubmitted(false);
-        setWaitlistError(null);
+        setWaitlistErrors({});
         if (isLoadingBootstrap || isOnlineBookingClosed || !selectedDateKey) {
             setAvailabilityDetail(null);
             setAvailableSlots([]);
@@ -932,7 +936,7 @@ const Booking: React.FC = () => {
             setSelectedJewelry([]);
         } catch (err) {
             console.error(err);
-            setAiError("שגיאה בטעינת התמונה. נסה קובץ אחר.");
+            setAiError("שגיאה בטעינת התמונה. נסי קובץ אחר.");
         }
     }, []);
 
@@ -945,7 +949,7 @@ const Booking: React.FC = () => {
             setAnatomyImage(compressedDataUrl);
         } catch (err) {
             console.error(err);
-            setBookingError("שגיאה בטעינת תמונת האוזן. נסה קובץ אחר.");
+            setBookingError("שגיאה בטעינת תמונת האוזן. נסי קובץ אחר.");
         }
     }, []);
 
@@ -966,7 +970,7 @@ const Booking: React.FC = () => {
             setAiResult({ ...result, recommendations: filteredRecs });
         } catch (err: any) {
             console.error("Analysis Failed:", err);
-            setAiError("אופס! הסטייליסט הוירטואלי שלנו קצת עמוס כרגע... נסו שוב עוד כמה דקות או המשיכו לקביעת תור רגילה.");
+            setAiError("אופס! הסטייליסט הוירטואלי שלנו קצת עמוס כרגע... נסי שוב עוד כמה דקות או המשיכי לקביעת תור רגילה.");
         } finally {
             setIsAnalyzing(false);
         }
@@ -1007,19 +1011,22 @@ const Booking: React.FC = () => {
 
     const handleWaitlistSubmit = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
-        setWaitlistError(null);
-        const nameToUse = waitlistName.trim() || formData.name.trim();
-        const phoneToUse = waitlistPhone.trim() || formData.phone.trim();
-        const checkErr = validateBookingCustomerInput({
-            client_name: nameToUse,
-            client_phone: phoneToUse,
-            is_under_16: false,
-        });
-        if (checkErr) {
-            setWaitlistError(checkErr);
+        const nameToUse = (waitlistName || formData.name).trim();
+        const phoneToUse = (waitlistPhone || formData.phone).trim();
+
+        const nextErrors: { name?: string; phone?: string; general?: string } = {};
+        if (nameToUse.length < 2 || !/[a-zA-Z\u0590-\u05FF]/.test(nameToUse)) {
+            nextErrors.name = 'נא להזין שם מלא תקין (לפחות 2 תווים)';
+        }
+        if (!isValidIsraeliPhone(phoneToUse)) {
+            nextErrors.phone = 'נא להזין מספר טלפון ישראלי תקין (למשל 054-1234567)';
+        }
+        if (nextErrors.name || nextErrors.phone) {
+            setWaitlistErrors(nextErrors);
             return;
         }
 
+        setWaitlistErrors({});
         setWaitlistSubmitting(true);
         try {
             await api.submitWaitlist({
@@ -1031,7 +1038,9 @@ const Booking: React.FC = () => {
             });
             setWaitlistSubmitted(true);
         } catch (err: any) {
-            setWaitlistError(err?.message || 'שגיאה בשמירת הפניה לרשימת ההמתנה. נסה לפנות בוואטסאפ.');
+            setWaitlistErrors({
+                general: err?.message || 'שגיאה בשמירת הפנייה לרשימת ההמתנה. נסי לפנות בוואטסאפ.',
+            });
         } finally {
             setWaitlistSubmitting(false);
         }
@@ -1134,7 +1143,7 @@ const Booking: React.FC = () => {
             const message =
                 err instanceof ApiError && err.fieldErrors
                     ? Object.values(err.fieldErrors)[0] || err.message
-                    : err?.message || 'התור לא נשמר במערכת — אנא בדקו חיבור ונסו שוב.';
+                    : err?.message || 'התור לא נשמר במערכת — אנא בדקי חיבור ונסי שוב.';
             setBookingError(message);
 
             if (err instanceof ApiError && err.status === 409) {
@@ -1178,7 +1187,7 @@ const Booking: React.FC = () => {
     }, [selectedServices, selectedJewelry, selectedDateKey, selectedSlot, formData, studioSettings, confirmedAppointment]);
 
     const categories = useMemo(() => [{ id: 'All', label: 'הכל' }, { id: 'Ear', label: 'אוזניים' }, { id: 'Face', label: 'פנים' }, { id: 'Body', label: 'גוף' }], []);
-    const showBottomBar = (step === BookingStep.SELECT_SERVICE && (selectedServices.length > 0 || selectedJewelry.length > 0)) || (step > BookingStep.SELECT_SERVICE && step < BookingStep.CONFIRMATION);
+    const showBottomBar = step < BookingStep.CONFIRMATION;
 
     return (
         <div className="min-h-screen bg-brand-dark pt-24 pb-32 lg:pb-12">
@@ -1193,9 +1202,9 @@ const Booking: React.FC = () => {
                             <div aria-live="polite" aria-atomic="true" className="sr-only">
                                 {step === BookingStep.CONFIRMATION
                                     ? 'הזמנת התור נקלטה בהצלחה! פרטי האישור מוצגים כעת.'
-                                    : `עברת לשלב ${currentStepDisplay} מתוך ${totalSteps}: ${step === BookingStep.SELECT_SERVICE ? 'בחירת טיפול' :
+                                    : `עברת לשלב ${currentStepDisplay} מתוך ${totalSteps}: ${step === BookingStep.SELECT_SERVICE ? 'בחרי טיפולים' :
                                         step === BookingStep.AI_STYLIST ? 'מעצב האוזן האישי' :
-                                            step === BookingStep.SELECT_DATE ? 'תאריך ושעה' :
+                                            step === BookingStep.SELECT_DATE ? 'בחרי תאריך ושעה' :
                                                 step === BookingStep.DETAILS ? 'פרטים אישיים' :
                                                     step === BookingStep.CONSENT ? 'הצהרת בריאות ואישור' : 'אישור הזמנה'
                                     }`}
@@ -1205,9 +1214,9 @@ const Booking: React.FC = () => {
                                 tabIndex={-1}
                                 className="text-4xl font-serif text-white mb-2 focus:outline-none"
                             >
-                                {step === BookingStep.SELECT_SERVICE && 'בחירת טיפול'}
+                                {step === BookingStep.SELECT_SERVICE && 'בחרי טיפולים'}
                                 {step === BookingStep.AI_STYLIST && 'מעצב האוזן האישי (AI)'}
-                                {step === BookingStep.SELECT_DATE && 'תאריך ושעה'}
+                                {step === BookingStep.SELECT_DATE && 'בחרי תאריך ושעה'}
                                 {step === BookingStep.DETAILS && 'פרטים אישיים'}
                                 {step === BookingStep.CONSENT && 'הצהרת בריאות ואישור'}
                                 {step === BookingStep.CONFIRMATION && 'אישור הזמנה'}
@@ -1218,8 +1227,8 @@ const Booking: React.FC = () => {
                                         שלב {currentStepDisplay} מתוך {totalSteps}
                                     </span>
                                 )}
-                                {step === BookingStep.SELECT_SERVICE && 'בחר את הפירסינג המושלם בשבילך.'}
-                                {step === BookingStep.AI_STYLIST && 'העלה תמונה לקבלת המלצות סטיילינג אישיות מה-AI שלנו.'}
+                                {step === BookingStep.SELECT_SERVICE && 'בחרי את הפירסינג המושלם בשבילך.'}
+                                {step === BookingStep.AI_STYLIST && 'העלי תמונה לקבלת המלצות סטיילינג אישיות מה-AI שלנו.'}
                             </p>
                         </div>
 
@@ -1235,7 +1244,7 @@ const Booking: React.FC = () => {
                                     onClick={() => setBootstrapRetryKey(k => k + 1)}
                                     className="min-h-[44px] text-xs gap-1.5 border-red-400/40 text-red-200 hover:bg-red-500/20"
                                 >
-                                    <RefreshCw className="w-3.5 h-3.5" /> נסה שוב
+                                    <RefreshCw className="w-3.5 h-3.5" /> נסי שוב
                                 </Button>
                             </div>
                         )}
@@ -1249,14 +1258,14 @@ const Booking: React.FC = () => {
                                         onClick={dismissRestoredDraftBanner}
                                         className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-amber-100 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                     >
-                                        הסתר הודעה
+                                        הסתירי הודעה
                                     </button>
                                     <button
                                         type="button"
                                         onClick={clearDraftAndReset}
                                         className="min-h-[36px] px-3 py-1.5 rounded-lg border border-amber-400/40 hover:bg-amber-500/20 text-amber-200 hover:text-white text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                     >
-                                        נקה טיוטה
+                                        נקי טיוטה
                                     </button>
                                 </div>
                             </div>
@@ -1269,7 +1278,7 @@ const Booking: React.FC = () => {
                                     type="button"
                                     onClick={() => setIsMobileSummaryOpen(!isMobileSummaryOpen)}
                                     aria-expanded={isMobileSummaryOpen}
-                                    aria-label="פתח או סגור סיכום ביניים לתור"
+                                    aria-label="פתחי או סגרי סיכום ביניים לתור"
                                     className="w-full flex items-center justify-between p-4 bg-brand-surface/90 backdrop-blur-md border border-white/10 rounded-xl shadow-lg transition-[background-color,border-color,box-shadow,transform] duration-150 ease-emil-out active:scale-[0.98] relative z-20"
                                 >
                                     <div className="flex items-center gap-3">
@@ -1334,13 +1343,58 @@ const Booking: React.FC = () => {
                         <AnimatePresence mode="wait" initial={false}>
                             {step === BookingStep.SELECT_SERVICE && (
                                 <m.div key="step1" initial={{ opacity: 0, transform: "translateY(10px)" }} animate={{ opacity: 1, transform: "translateY(0px)" }} exit={{ opacity: 0, transform: "translateY(-10px)" }} transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }} className="space-y-6">
+                                    {/* Upfront Online Booking Closed Notice */}
+                                    {isOnlineBookingClosed && (
+                                        <div role="status" className="p-5 sm:p-6 rounded-2xl bg-amber-500/10 border border-amber-500/40 space-y-4 text-right shadow-lg">
+                                            <div className="flex items-start gap-3">
+                                                <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
+                                                    <Calendar className="w-5 h-5" />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <h3 className="text-lg sm:text-xl font-serif text-white">
+                                                        הזמנת תורים אונליין סגורה זמנית
+                                                    </h3>
+                                                    <p className="text-sm text-amber-100/90 leading-relaxed">
+                                                        כרגע אין ימי קבלה פתוחים ביומן האונליין של הסטודיו. את מוזמנת לתאם תור ישירות מול יובל בוואטסאפ או להצטרף כבר עכשיו לרשימת ההמתנה.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="flex flex-wrap gap-3">
+                                                <a
+                                                    href={buildWhatsAppContactUrl(
+                                                        studioSettings?.studio_details?.phone || DEFAULT_STUDIO_DETAILS.phone,
+                                                        buildWaitlistWhatsAppMessage({
+                                                            serviceNames: selectedServices.map(s => s.name).join(' + '),
+                                                        })
+                                                    )}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors"
+                                                >
+                                                    <Send className="w-4 h-4" /> תיאום תור בוואטסאפ
+                                                </a>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={() => {
+                                                        setShowWaitlistForm(true);
+                                                        setStep(BookingStep.SELECT_DATE);
+                                                    }}
+                                                    className="min-h-[44px] border-amber-400/50 text-amber-200 hover:bg-amber-500/20 hover:text-white"
+                                                >
+                                                    הצטרפי לרשימת ההמתנה
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* Booking Disclaimer */}
                                     <div className="bg-brand-primary/10 border border-brand-primary/30 p-4 rounded-xl flex items-start gap-4">
                                         <Info className="w-6 h-6 text-brand-primary shrink-0 mt-0.5" />
                                         <div className="text-sm text-slate-200 leading-relaxed w-full">
                                             <span className="font-bold text-brand-primary block mb-1">חשוב לדעת:</span>
                                             <p className="mb-3">
-                                                מחיר השירות <b>לא כולל</b> את העגילים מהמלאי (אותם ניתן לבחור ולרכוש בקליניקה). המחיר מגלם בתוכו עגיל טיטניום רפואי (סטנדרטי) שמגיע יחד עם הניקוב.
+                                                המחיר כולל ניקוב סטרילי ותכשיט טיטניום רפואי ASTM F-136 בסיסי (ללא שדרוג לתכשיט זהב). תכשיטים נוספים ושדרוגים מהמלאי ניתן לבחור ולרכוש בקליניקה או בגלריה.
                                             </p>
                                             <button
                                                 type="button"
@@ -1416,14 +1470,14 @@ const Booking: React.FC = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => cameraInputRef.current?.click()}
-                                                    aria-label="צלם תמונה לניתוח התאמת עגילים"
+                                                    aria-label="צלמי תמונה לניתוח התאמת עגילים"
                                                     className="w-20 h-20 bg-brand-primary/10 rounded-full flex items-center justify-center text-brand-primary mb-6 ring-1 ring-brand-primary/30 cursor-pointer hover:bg-brand-primary/20 transition-[background-color,transform] duration-200 ease-emil-out hover:scale-105 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
-                                                    title="צלם תמונה"
+                                                    title="צלמי תמונה"
                                                 >
                                                     <Camera className="w-10 h-10" />
                                                 </button>
-                                                <h3 className="text-2xl font-serif text-white mb-2">גלה את הפוטנציאל שלך</h3>
-                                                <p className="text-slate-400 text-sm mb-8 max-w-sm">העלה תמונה ברורה של האוזן שלך וקבל המלצות סטיילינג מותאמות אישית מהבינה המלאכותית שלנו.</p>
+                                                <h3 className="text-2xl font-serif text-white mb-2">גלי את הפוטנציאל שלך</h3>
+                                                <p className="text-slate-400 text-sm mb-8 max-w-sm">העלי תמונה ברורה של האוזן שלך וקבלי המלצות סטיילינג מותאמות אישית מהבינה המלאכותית שלנו.</p>
 
                                                 <div className="flex flex-wrap justify-center gap-4">
                                                     <input
@@ -1442,9 +1496,9 @@ const Booking: React.FC = () => {
                                                         onChange={handleImageUpload}
                                                     />
                                                     <Button type="button" onClick={() => galleryInputRef.current?.click()} variant="outline" className="gap-2">
-                                                        <Upload className="w-4 h-4" /> בחר תמונה
+                                                        <Upload className="w-4 h-4" /> בחרי תמונה
                                                     </Button>
-                                                    <Button type="button" onClick={handleNextStep} variant="ghost">דלג על השלב</Button>
+                                                    <Button type="button" onClick={handleNextStep} variant="ghost">דלגי על השלב</Button>
                                                 </div>
                                             </div>
                                         ) : (
@@ -1510,7 +1564,7 @@ const Booking: React.FC = () => {
                                                                                                         onClick={() => toggleJewelry(jewelry)}
                                                                                                         className="px-3 py-1 bg-red-500/20 text-red-400 text-xs rounded hover:bg-red-500 hover:text-white transition-colors"
                                                                                                     >
-                                                                                                        הסר
+                                                                                                        הסירי
                                                                                                     </button>
                                                                                                 ) : (
                                                                                                     <button
@@ -1518,14 +1572,14 @@ const Booking: React.FC = () => {
                                                                                                         onClick={() => toggleJewelry(jewelry)}
                                                                                                         className="px-3 py-1 bg-brand-primary text-brand-dark text-xs font-bold rounded hover:bg-white transition-colors"
                                                                                                     >
-                                                                                                        הוסף לתור
+                                                                                                        הוסיפי לתור
                                                                                                     </button>
                                                                                                 )}
                                                                                             </div>
                                                                                         </div>
                                                                                         <button
                                                                                             type="button"
-                                                                                            aria-label="סגור חלונית תכשיט"
+                                                                                            aria-label="סגרי חלונית תכשיט"
                                                                                             onClick={(e) => { e.stopPropagation(); setSelectedRecommendation(null); }}
                                                                                             className="absolute top-2 right-2 p-1 bg-black/40 rounded-full text-white/80 hover:text-white md:hidden"
                                                                                         >
@@ -1541,7 +1595,7 @@ const Booking: React.FC = () => {
                                                         )}
                                                     </div>
 
-                                                    <button type="button" aria-label="הסר תמונה" onClick={() => { setAiImage(null); setAiResult(null); setAiError(null); setSelectedJewelry([]); }} className="absolute top-2 left-2 p-1.5 bg-black/50 text-white rounded-full hover:bg-black/80 transition-colors z-40">
+                                                    <button type="button" aria-label="הסירי תמונה" onClick={() => { setAiImage(null); setAiResult(null); setAiError(null); setSelectedJewelry([]); }} className="absolute top-2 left-2 p-1.5 bg-black/50 text-white rounded-full hover:bg-black/80 transition-colors z-40">
                                                         <X className="w-4 h-4" />
                                                     </button>
                                                 </div>
@@ -1556,10 +1610,10 @@ const Booking: React.FC = () => {
                                                                 <Sparkles className="w-5 h-5" /> {aiResult.style_summary}
                                                             </h4>
                                                             <p className="text-sm text-slate-400 mb-4">
-                                                                הקש על הפריטים בתמונה כדי לראות פרטים ולהוסיף אותם להזמנה שלך.
+                                                                הקישי על הפריטים בתמונה כדי לראות פרטים ולהוסיף אותם להזמנה שלך.
                                                             </p>
                                                             <Button type="button" onClick={handleNextStep} className="w-full mt-2 gap-2">
-                                                                המשך לקביעת תור <ArrowLeft className="w-4 h-4" />
+                                                                המשיכי לקביעת תור <ArrowLeft className="w-4 h-4" />
                                                             </Button>
                                                         </m.div>
                                                     ) : (
@@ -1576,7 +1630,7 @@ const Booking: React.FC = () => {
 
                                                             {!isAnalyzing && (
                                                                 <Button type="button" onClick={handleAnalyze} className="w-full py-4 text-lg shadow-xl shadow-brand-primary/20 gap-2">
-                                                                    <Wand2 className="w-5 h-5" /> נתח וקבל המלצות
+                                                                    <Wand2 className="w-5 h-5" /> נתחי וקבלי המלצות
                                                                 </Button>
                                                             )}
                                                         </div>
@@ -1629,7 +1683,7 @@ const Booking: React.FC = () => {
                                                 </a>
                                             </div>
 
-                                            <form onSubmit={handleWaitlistSubmit} className="pt-5 border-t border-white/10 space-y-3">
+                                            <form onSubmit={handleWaitlistSubmit} noValidate className="pt-5 border-t border-white/10 space-y-3">
                                                 <h4 className="text-sm font-medium text-white">הרשמה מהירה לרשימת ההמתנה</h4>
                                                 {waitlistSubmitted ? (
                                                     <div role="status" className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">
@@ -1639,29 +1693,44 @@ const Booking: React.FC = () => {
                                                     <>
                                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                             <Input
+                                                                id="waitlist-closed-name"
                                                                 label="שם מלא"
                                                                 value={waitlistName || formData.name}
-                                                                onChange={e => setWaitlistName(e.target.value)}
+                                                                error={waitlistErrors.name}
+                                                                onChange={e => {
+                                                                    setWaitlistName(e.target.value);
+                                                                    if (waitlistErrors.name || waitlistErrors.general) {
+                                                                        setWaitlistErrors(prev => ({ ...prev, name: undefined, general: undefined }));
+                                                                    }
+                                                                }}
                                                             />
                                                             <Input
+                                                                id="waitlist-closed-phone"
                                                                 label="טלפון ליצירת קשר"
                                                                 type="tel"
                                                                 dir="ltr"
                                                                 className="text-right"
                                                                 value={waitlistPhone || formData.phone}
-                                                                onChange={e => setWaitlistPhone(e.target.value)}
+                                                                error={waitlistErrors.phone}
+                                                                onChange={e => {
+                                                                    setWaitlistPhone(e.target.value);
+                                                                    if (waitlistErrors.phone || waitlistErrors.general) {
+                                                                        setWaitlistErrors(prev => ({ ...prev, phone: undefined, general: undefined }));
+                                                                    }
+                                                                }}
                                                             />
                                                         </div>
                                                         <Input
+                                                            id="waitlist-closed-notes"
                                                             label="העדפות ימים ושעות (רשות)"
                                                             value={waitlistNotes}
                                                             onChange={e => setWaitlistNotes(e.target.value)}
                                                         />
-                                                        {waitlistError && (
-                                                            <p role="alert" className="text-xs text-red-400">{waitlistError}</p>
+                                                        {waitlistErrors.general && (
+                                                            <p role="alert" className="text-xs text-red-400">{waitlistErrors.general}</p>
                                                         )}
                                                         <Button type="submit" isLoading={waitlistSubmitting} className="w-full sm:w-auto min-h-[44px]">
-                                                            שמור פניה ברשימת ההמתנה
+                                                            הצטרפי לרשימת ההמתנה
                                                         </Button>
                                                     </>
                                                 )}
@@ -1673,7 +1742,7 @@ const Booking: React.FC = () => {
                                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                                     <div className="flex items-center gap-3">
                                                         <Calendar className="w-5 h-5 text-brand-primary" />
-                                                        <span className="text-white font-medium">בחר תאריך</span>
+                                                        <span className="text-white font-medium">בחרי תאריך</span>
                                                         <span className="text-xs text-slate-400">(עד {horizonDaysCount} ימים קדימה)</span>
                                                     </div>
                                                     <label className="inline-flex items-center gap-2 text-xs text-slate-300 bg-white/5 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-brand-primary/40">
@@ -1681,7 +1750,7 @@ const Booking: React.FC = () => {
                                                         <input
                                                             type="date"
                                                             ref={datePickerRef}
-                                                            aria-label="בחר תאריך מדויק מהיומן"
+                                                            aria-label="בחרי תאריך מדויק מהיומן"
                                                             className="bg-transparent text-white text-xs outline-none [color-scheme:dark]"
                                                             min={todayDateKey}
                                                             max={maxBookableDateKey}
@@ -1723,13 +1792,13 @@ const Booking: React.FC = () => {
 
                                             <div className="space-y-4 min-h-[200px]">
                                                 <h3 className="text-white font-medium flex items-center gap-2">
-                                                    <Clock className="w-5 h-5 text-brand-primary" /> בחר שעה{' '}
+                                                    <Clock className="w-5 h-5 text-brand-primary" /> בחרי שעה{' '}
                                                     <span className="text-xs text-slate-400 mr-2">(זמן נדרש: {effectiveDurationMinutes} דקות)</span>
                                                 </h3>
 
                                                 {!selectedDateKey ? (
                                                     <div className="text-slate-500 text-sm border border-dashed border-white/10 rounded-xl p-8 text-center">
-                                                        אנא בחר תאריך כדי לראות שעות פנויות
+                                                        אנא בחרי תאריך כדי לראות שעות פנויות
                                                     </div>
                                                 ) : isLoadingSlots ? (
                                                     /* State 1: Loading slots */
@@ -1757,7 +1826,7 @@ const Booking: React.FC = () => {
                                                                 onClick={() => setAvailabilityRetryKey(k => k + 1)}
                                                                 className="min-h-[44px] gap-2"
                                                             >
-                                                                <RefreshCw className="w-4 h-4" /> נסה שוב
+                                                                <RefreshCw className="w-4 h-4" /> נסי שוב
                                                             </Button>
                                                             <a
                                                                 href={buildWhatsAppContactUrl(
@@ -1821,7 +1890,7 @@ const Booking: React.FC = () => {
                                                                     }}
                                                                     className="min-h-[44px]"
                                                                 >
-                                                                    עבור ליום פתוח אחר ({formatDateKeyLong(openCalendarDays.find(d => d.dateKey !== selectedDateKey)!.dateKey)})
+                                                                    עברי ליום פתוח אחר ({formatDateKeyLong(openCalendarDays.find(d => d.dateKey !== selectedDateKey)!.dateKey)})
                                                                 </Button>
                                                             )}
                                                             <Button
@@ -1830,7 +1899,7 @@ const Booking: React.FC = () => {
                                                                 onClick={() => setShowWaitlistForm(prev => !prev)}
                                                                 className="min-h-[44px]"
                                                             >
-                                                                {showWaitlistForm ? 'סגור טופס המתנה' : 'הצטרף לרשימת המתנה'}
+                                                                {showWaitlistForm ? 'סגרי טופס המתנה' : 'הצטרפי לרשימת ההמתנה'}
                                                             </Button>
                                                             <a
                                                                 href={buildWhatsAppContactUrl(
@@ -1849,7 +1918,7 @@ const Booking: React.FC = () => {
                                                         </div>
 
                                                         {showWaitlistForm && (
-                                                            <form onSubmit={handleWaitlistSubmit} className="pt-4 border-t border-white/10 space-y-3">
+                                                            <form onSubmit={handleWaitlistSubmit} noValidate className="pt-4 border-t border-white/10 space-y-3">
                                                                 {waitlistSubmitted ? (
                                                                     <div role="status" className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">
                                                                         פנייתך נשמרה ברשימת ההמתנה של הסטודיו! ניצור איתך קשר כשיתפנה מקום.
@@ -1858,29 +1927,44 @@ const Booking: React.FC = () => {
                                                                     <>
                                                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                                             <Input
+                                                                                id="waitlist-date-name"
                                                                                 label="שם מלא"
                                                                                 value={waitlistName || formData.name}
-                                                                                onChange={e => setWaitlistName(e.target.value)}
+                                                                                error={waitlistErrors.name}
+                                                                                onChange={e => {
+                                                                                    setWaitlistName(e.target.value);
+                                                                                    if (waitlistErrors.name || waitlistErrors.general) {
+                                                                                        setWaitlistErrors(prev => ({ ...prev, name: undefined, general: undefined }));
+                                                                                    }
+                                                                                }}
                                                                             />
                                                                             <Input
+                                                                                id="waitlist-date-phone"
                                                                                 label="טלפון ליצירת קשר"
                                                                                 type="tel"
                                                                                 dir="ltr"
                                                                                 className="text-right"
                                                                                 value={waitlistPhone || formData.phone}
-                                                                                onChange={e => setWaitlistPhone(e.target.value)}
+                                                                                error={waitlistErrors.phone}
+                                                                                onChange={e => {
+                                                                                    setWaitlistPhone(e.target.value);
+                                                                                    if (waitlistErrors.phone || waitlistErrors.general) {
+                                                                                        setWaitlistErrors(prev => ({ ...prev, phone: undefined, general: undefined }));
+                                                                                    }
+                                                                                }}
                                                                             />
                                                                         </div>
                                                                         <Input
+                                                                            id="waitlist-date-notes"
                                                                             label="העדפות ימים ושעות (רשות)"
                                                                             value={waitlistNotes}
                                                                             onChange={e => setWaitlistNotes(e.target.value)}
                                                                         />
-                                                                        {waitlistError && (
-                                                                            <p role="alert" className="text-xs text-red-400">{waitlistError}</p>
+                                                                        {waitlistErrors.general && (
+                                                                            <p role="alert" className="text-xs text-red-400">{waitlistErrors.general}</p>
                                                                         )}
                                                                         <Button type="submit" isLoading={waitlistSubmitting} className="w-full sm:w-auto min-h-[44px]">
-                                                                            שמור פניה ברשימת ההמתנה
+                                                                            הצטרפי לרשימת ההמתנה
                                                                         </Button>
                                                                     </>
                                                                 )}
@@ -1906,13 +1990,13 @@ const Booking: React.FC = () => {
                                                     <User className="w-5 h-5" />
                                                 </div>
                                                 <div className="text-right">
-                                                    <h3 className="font-bold text-white mb-1">משתמשת רשומה? התחברי ולחסוך זמן</h3>
+                                                    <h3 className="font-bold text-white mb-1">משתמשת רשומה? התחברי וחסכי זמן</h3>
                                                     <p className="text-sm text-slate-300">התחברי עם גוגל ותוכלי לעקוב אחרי הפירסינג שלך, לשתף המלצות ולצבור קרדיט לקניית תכשיטים!</p>
                                                 </div>
                                             </div>
                                             <Button type="button" onClick={() => signInWithGoogle()} className="w-full md:w-auto whitespace-nowrap gap-2 relative z-10">
                                                 <svg className="w-4 h-4" viewBox="0 0 24 24"><path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" /><path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" /><path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" /><path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" /></svg>
-                                                המשך עם Google
+                                                המשיכי עם Google
                                             </Button>
                                         </div>
                                     )}
@@ -1978,8 +2062,8 @@ const Booking: React.FC = () => {
                                         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                                             <h3 className="font-serif text-lg text-white">סקירה סופית לפני שליחה</h3>
                                             <div className="flex gap-3 text-xs">
-                                                <button type="button" onClick={() => setStep(BookingStep.SELECT_DATE)} className="text-brand-primary hover:underline">שנה מועד</button>
-                                                <button type="button" onClick={() => setStep(BookingStep.DETAILS)} className="text-brand-primary hover:underline">ערוך פרטים</button>
+                                                <button type="button" onClick={() => setStep(BookingStep.SELECT_DATE)} className="text-brand-primary hover:underline">שני מועד</button>
+                                                <button type="button" onClick={() => setStep(BookingStep.DETAILS)} className="text-brand-primary hover:underline">ערכי פרטים</button>
                                             </div>
                                         </div>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-300">
@@ -2010,7 +2094,7 @@ const Booking: React.FC = () => {
                                             <h3 className="font-medium">בדיקת התאמה אנטומית (לא חובה)</h3>
                                         </div>
                                         <p className="text-sm text-slate-400 mb-4">
-                                            תוכלו להעלות או לצלם תמונה של האוזן כדי שיובל תבדוק מראש אם המבנה האנטומי מתאים לפירסינג שבחרתם.
+                                            תוכלי להעלות או לצלם תמונה של האוזן כדי שיובל תבדוק מראש אם המבנה האנטומי מתאים לפירסינג שבחרת.
                                         </p>
 
                                         {!anatomyImage ? (
@@ -2024,7 +2108,7 @@ const Booking: React.FC = () => {
                                                     onChange={handleAnatomyImageUpload}
                                                 />
                                                 <Button type="button" onClick={() => anatomyInputRef.current?.click()} variant="outline" className="gap-2">
-                                                    <Camera className="w-4 h-4" /> צלם / בחר תמונה
+                                                    <Camera className="w-4 h-4" /> צלמי / בחרי תמונה
                                                 </Button>
                                             </div>
                                         ) : (
@@ -2035,7 +2119,7 @@ const Booking: React.FC = () => {
                                                 <div className="flex flex-col gap-2">
                                                     <span className="text-emerald-400 text-sm font-medium flex items-center gap-1"><Check className="w-4 h-4" /> התמונה צורפה לתור</span>
                                                     <button type="button" onClick={() => setAnatomyImage(null)} className="text-red-400 hover:text-red-300 text-sm text-right transition-colors underline decoration-dotted underline-offset-4">
-                                                        הסר תמונה
+                                                        הסירי תמונה
                                                     </button>
                                                 </div>
                                             </div>
@@ -2232,7 +2316,7 @@ const Booking: React.FC = () => {
 
                                     <div className="flex flex-col md:flex-row gap-4 justify-center items-center mb-8">
                                         <Button type="button" onClick={sendConfirmationWhatsapp} className="bg-green-600 hover:bg-green-700 text-white border-none flex items-center gap-2">
-                                            <Send className="w-4 h-4" /> שלח אישור לסטודיו בוואטסאפ
+                                            <Send className="w-4 h-4" /> שלחי אישור לסטודיו בוואטסאפ
                                         </Button>
                                         <Button type="button" variant="ghost" onClick={() => navigate('/')}>חזרה לדף הבית</Button>
                                     </div>
@@ -2261,7 +2345,7 @@ const Booking: React.FC = () => {
                                     discountAmount={discountAmount}
                                     finalPrice={finalPrice}
                                     step={step}
-                                    readOnly={step === BookingStep.CONFIRMATION || step === BookingStep.CONSENT}
+                                    readOnly={step === BookingStep.CONFIRMATION}
                                     aiRecommendation={aiResult}
                                     onToggleService={toggleService}
                                     onToggleJewelry={toggleJewelry}
@@ -2295,30 +2379,37 @@ const Booking: React.FC = () => {
                                 </button>
                             )}
                             {!(step === BookingStep.SELECT_DATE && isOnlineBookingClosed) && (
-                                <Button
-                                    type="button"
-                                    onClick={() => {
-                                        if (step === BookingStep.SELECT_SERVICE) handleNextStep();
-                                        else if (step === BookingStep.AI_STYLIST) handleNextStep();
-                                        else if (step === BookingStep.SELECT_DATE) handleNextStep();
-                                        else if (step === BookingStep.DETAILS) handleNextStep();
-                                        else if (step === BookingStep.CONSENT) handleBook();
-                                    }}
-                                    disabled={
-                                        (step === BookingStep.SELECT_SERVICE && selectedServices.length === 0 && selectedJewelry.length === 0) ||
-                                        (step === BookingStep.SELECT_DATE && (!selectedDateKey || !selectedSlot)) ||
-                                        (step === BookingStep.DETAILS && (!formData.name.trim() || !formData.phone.trim())) ||
-                                        (step === BookingStep.CONSENT && (!hasAgreedToTerms || !hasAgreedToHealth || !signatureData || (isUnder16 && (!parentData.name.trim() || !parentData.id.trim() || !parentData.phone.trim())))) ||
-                                        isSubmitting || isAnalyzing
-                                    }
-                                    isLoading={isSubmitting}
-                                    className="flex-1 py-4 text-lg shadow-xl shadow-brand-primary/20"
-                                >
-                                    <div className="flex items-center justify-center gap-2">
-                                        {step === BookingStep.CONSENT ? 'אשר וקבע תור' : 'המשך לשלב הבא'}
-                                        {step < BookingStep.CONSENT && <ArrowLeft className="w-5 h-5" />}
-                                    </div>
-                                </Button>
+                                <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                                    {step === BookingStep.SELECT_SERVICE && selectedServices.length === 0 && selectedJewelry.length === 0 && (
+                                        <span className="text-xs sm:text-sm text-slate-400 text-center sm:text-right shrink-0">
+                                            בחרי לפחות טיפול אחד כדי להמשיך
+                                        </span>
+                                    )}
+                                    <Button
+                                        type="button"
+                                        onClick={() => {
+                                            if (step === BookingStep.SELECT_SERVICE) handleNextStep();
+                                            else if (step === BookingStep.AI_STYLIST) handleNextStep();
+                                            else if (step === BookingStep.SELECT_DATE) handleNextStep();
+                                            else if (step === BookingStep.DETAILS) handleNextStep();
+                                            else if (step === BookingStep.CONSENT) handleBook();
+                                        }}
+                                        disabled={
+                                            (step === BookingStep.SELECT_SERVICE && selectedServices.length === 0 && selectedJewelry.length === 0) ||
+                                            (step === BookingStep.SELECT_DATE && (!selectedDateKey || !selectedSlot)) ||
+                                            (step === BookingStep.DETAILS && (!formData.name.trim() || !formData.phone.trim())) ||
+                                            (step === BookingStep.CONSENT && (!hasAgreedToTerms || !hasAgreedToHealth || !signatureData || (isUnder16 && (!parentData.name.trim() || !parentData.id.trim() || !parentData.phone.trim())))) ||
+                                            isSubmitting || isAnalyzing
+                                        }
+                                        isLoading={isSubmitting}
+                                        className="flex-1 py-4 text-lg shadow-xl shadow-brand-primary/20"
+                                    >
+                                        <div className="flex items-center justify-center gap-2">
+                                            {step === BookingStep.CONSENT ? 'אשרי וקבעי תור' : 'המשיכי לשלב הבא'}
+                                            {step < BookingStep.CONSENT && <ArrowLeft className="w-5 h-5" />}
+                                        </div>
+                                    </Button>
+                                </div>
                             )}
                         </div>
                     </m.div>

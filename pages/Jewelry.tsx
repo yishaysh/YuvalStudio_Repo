@@ -14,6 +14,7 @@ import { useDialogA11y } from '../hooks/useDialogA11y';
 import { agorotToShekels, parsePriceToShekels, sumAgorot } from '../shared/money';
 import { AUTHORITATIVE_SHIPPING_POLICY, ShippingPolicyConfig } from '../shared/shipping';
 import { pluralizeHebrew } from '../shared/validation';
+import { translateCategoryHe } from '../shared/serviceInfo';
 
 const m = motion as any;
 const GUEST_WISHLIST_KEY = 'yuval_guest_wishlist_v1';
@@ -37,12 +38,35 @@ const writeGuestWishlist = (ids: string[]) => {
   }
 };
 
-const CATEGORY_FILTER_OPTIONS = [
-  { id: 'all', label: 'הכל' },
-  { id: 'ear', label: 'אוזן', keywords: ['אוזן', 'אוזניים', 'ear', 'helix', 'tragus', 'conch', 'lobe', 'daith', 'rook'] },
-  { id: 'face', label: 'פנים', keywords: ['פנים', 'אף', 'שפה', 'גבה', 'face', 'nose', 'nostril', 'septum', 'lip', 'eyebrow'] },
-  { id: 'body', label: 'גוף', keywords: ['גוף', 'טבור', 'לשון', 'פטמה', 'body', 'navel', 'tongue', 'nipple'] },
-];
+const PREFERRED_CATEGORY_ORDER = ['אוזן', 'פנים', 'גוף', 'תכשיט', 'טיפוח והחלמה'];
+
+const getConfirmedTaggedServices = (item: any): Service[] =>
+  (item?.taggedServices || []).filter(
+    (svc: any) =>
+      Boolean(svc) &&
+      svc.is_active !== false &&
+      Boolean(svc.id) &&
+      Boolean(svc.name) &&
+      parsePriceToShekels(svc.price) > 0
+  );
+
+const buildGalleryAltText = (item: any): string => {
+  const customTitle = typeof item?.title === 'string' && item.title.trim()
+    ? item.title.trim()
+    : typeof item?.name === 'string' && item.name.trim()
+      ? item.name.trim()
+      : '';
+  if (customTitle) return customTitle;
+
+  const confirmedNames = getConfirmedTaggedServices(item)
+    .map((svc) => String(svc.name || '').trim())
+    .filter(Boolean);
+  if (confirmedNames.length > 0) {
+    return `תמונת השראה מסטודיו יובל – ${confirmedNames.join(', ')}`;
+  }
+
+  return 'תמונת השראה מסטודיו יובל – עיצוב פירסינג ותכשיטים';
+};
 
 const JewelryPage: React.FC = () => {
   const { user } = useAuth();
@@ -345,24 +369,104 @@ const JewelryPage: React.FC = () => {
     return Array.from(set);
   }, [jewelryCatalog]);
 
+  const availableCategoryOptions = useMemo(() => {
+    const present = new Set<string>();
+    for (const item of jewelryCatalog) {
+      const effectiveCategory = translateCategoryHe(item.category, item.name);
+      if (effectiveCategory) {
+        present.add(effectiveCategory);
+      }
+    }
+    const ordered = [
+      ...PREFERRED_CATEGORY_ORDER.filter((cat) => present.has(cat)),
+      ...Array.from(present).filter((cat) => !PREFERRED_CATEGORY_ORDER.includes(cat)),
+    ];
+    return [
+      { id: 'all', label: 'הכל' },
+      ...ordered.map((cat) => ({ id: cat, label: cat })),
+    ];
+  }, [jewelryCatalog]);
+
+  useEffect(() => {
+    if (
+      categoryFilter !== 'all' &&
+      !availableCategoryOptions.some((opt) => opt.id === categoryFilter)
+    ) {
+      setCategoryFilter('all');
+    }
+  }, [availableCategoryOptions, categoryFilter]);
+
+  const duplicateVariantBadges = useMemo(() => {
+    const groups = new Map<string, JewelryItem[]>();
+    for (const item of jewelryCatalog) {
+      const key = String(item.name || '').trim().toLowerCase();
+      if (!key) continue;
+      const list = groups.get(key) || [];
+      list.push(item);
+      groups.set(key, list);
+    }
+
+    const badges = new Map<string, string>();
+    groups.forEach((items) => {
+      if (items.length <= 1) return;
+      items.forEach((item, index) => {
+        const parts: string[] = [];
+        if (item.material && String(item.material).trim()) {
+          parts.push(String(item.material).trim());
+        }
+        if (item.diameter && String(item.diameter).trim()) {
+          parts.push(String(item.diameter).trim());
+        } else if (item.description && String(item.description).trim()) {
+          const cleanDesc = String(item.description).trim();
+          parts.push(cleanDesc.length > 34 ? `${cleanDesc.slice(0, 34)}…` : cleanDesc);
+        }
+        if (parts.length === 0) {
+          parts.push(item.in_stock === false ? 'אזל מהמלאי' : 'במלאי');
+        }
+        const candidate = parts.join(' • ');
+        const duplicateCandidateCount = items.filter((other) => {
+          const otherParts: string[] = [];
+          if (other.material && String(other.material).trim()) otherParts.push(String(other.material).trim());
+          if (other.diameter && String(other.diameter).trim()) {
+            otherParts.push(String(other.diameter).trim());
+          } else if (other.description && String(other.description).trim()) {
+            const clean = String(other.description).trim();
+            otherParts.push(clean.length > 34 ? `${clean.slice(0, 34)}…` : clean);
+          }
+          if (otherParts.length === 0) {
+            otherParts.push(other.in_stock === false ? 'אזל מהמלאי' : 'במלאי');
+          }
+          return otherParts.join(' • ') === candidate;
+        }).length;
+
+        const finalLabel =
+          duplicateCandidateCount > 1
+            ? `וריאנט ${index + 1} • ${candidate}`
+            : candidate;
+        badges.set(String(item.id), finalLabel);
+      });
+    });
+
+    return badges;
+  }, [jewelryCatalog]);
+
   const filteredCatalog = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    const catOption = CATEGORY_FILTER_OPTIONS.find((opt) => opt.id === categoryFilter);
 
     return jewelryCatalog.filter((item) => {
+      const effectiveCategory = translateCategoryHe(item.category, item.name);
       if (inStockOnly && item.in_stock === false) return false;
       if (materialFilter !== 'all' && String(item.material || '').trim() !== materialFilter) {
         return false;
       }
-      if (catOption && catOption.id !== 'all' && 'keywords' in catOption && catOption.keywords) {
-        const haystack = `${item.category || ''} ${item.name || ''} ${(item.allowed_locations || []).join(' ')}`.toLowerCase();
-        const matchesCat = catOption.keywords.some((kw) => haystack.includes(kw));
-        if (!matchesCat) return false;
+      if (categoryFilter !== 'all' && effectiveCategory !== categoryFilter) {
+        return false;
       }
       if (query) {
         const searchable = [
           item.name,
           item.category,
+          effectiveCategory,
           item.description,
           item.material,
           ...(item.allowed_locations || []),
@@ -465,7 +569,7 @@ const JewelryPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setWishlistNotice(null)}
-                    aria-label="סגור הודעת משאלות"
+                    aria-label="סגירת הודעת משאלות"
                     className="text-slate-400 hover:text-white p-1"
                   >
                     <X className="w-4 h-4" />
@@ -510,15 +614,8 @@ const JewelryPage: React.FC = () => {
               >
                 {galleryItems.map((item, i) => {
                   const isWishlisted = wishlistIds.includes(String(item.id));
-                  const itemLabel = item.title || item.name || `תמונת השראה בגלריה ${i + 1}`;
-                  const itemHasConfirmedTags = (item.taggedServices || []).some(
-                    (svc: any) =>
-                      Boolean(svc) &&
-                      svc.is_active !== false &&
-                      Boolean(svc.id) &&
-                      Boolean(svc.name) &&
-                      parsePriceToShekels(svc.price) > 0
-                  );
+                  const itemLabel = buildGalleryAltText(item);
+                  const itemHasConfirmedTags = getConfirmedTaggedServices(item).length > 0;
                   return (
                     <m.div
                       key={item.id || i}
@@ -578,7 +675,7 @@ const JewelryPage: React.FC = () => {
                     disabled={loading}
                     className="px-8 py-3 text-lg bg-white/5 hover:bg-white/10 border-white/10"
                   >
-                    {loading ? 'טוען...' : 'הצג עוד'}
+                    {loading ? 'טוען...' : 'הציגי עוד'}
                   </Button>
                 </div>
               )}
@@ -627,7 +724,7 @@ const JewelryPage: React.FC = () => {
                 </div>
 
                 <div className="md:col-span-4 flex flex-wrap gap-1.5" role="group" aria-label="סינון לפי קטגוריה">
-                  {CATEGORY_FILTER_OPTIONS.map((opt) => (
+                  {availableCategoryOptions.map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
@@ -707,6 +804,8 @@ const JewelryPage: React.FC = () => {
 
                   const isJustAdded = justAddedItemId === normalizedItem.id;
                   const isOutOfStock = normalizedItem.in_stock === false;
+                  const displayCategory = translateCategoryHe(normalizedItem.category, normalizedItem.name);
+                  const variantBadge = duplicateVariantBadges.get(String(normalizedItem.id));
 
                   return (
                     <div
@@ -747,12 +846,17 @@ const JewelryPage: React.FC = () => {
                       {/* Card Content */}
                       <div className="p-4 flex-1 flex flex-col">
                         <div className="mb-2">
-                          <p className="text-[10px] text-brand-primary/90 font-medium uppercase tracking-widest leading-none mb-1">
-                            {normalizedItem.category}
+                          <p className="text-[10px] text-brand-primary/90 font-medium tracking-wider leading-none mb-1">
+                            {displayCategory}
                           </p>
                           <h3 className="text-white font-serif font-medium text-sm md:text-base leading-tight">
                             {normalizedItem.name}
                           </h3>
+                          {variantBadge && (
+                            <span className="mt-1 inline-block text-[10px] text-amber-200/90 bg-brand-primary/10 border border-brand-primary/20 rounded-md px-2 py-0.5 leading-snug">
+                              {variantBadge}
+                            </span>
+                          )}
                         </div>
 
                         <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed flex-1">
@@ -838,7 +942,7 @@ const JewelryPage: React.FC = () => {
                   <p className="text-slate-300 text-lg">לא נמצאו תכשיטים התואמים לסינון שבחרת.</p>
                   {(searchQuery || categoryFilter !== 'all' || materialFilter !== 'all' || inStockOnly) && (
                     <Button onClick={resetCatalogFilters} variant="outline" className="mx-auto">
-                      הצג את כל המלאי
+                      הציגי את כל המלאי
                     </Button>
                   )}
                 </div>
@@ -872,7 +976,7 @@ const JewelryPage: React.FC = () => {
                 ref={lightboxCloseBtnRef}
                 type="button"
                 onClick={() => setSelectedIndex(null)}
-                aria-label="סגור תצוגה מוגדלת"
+                aria-label="סגירת תצוגה מוגדלת"
                 className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] md:top-4 right-4 z-50 min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center bg-black/50 hover:bg-black/70 text-white rounded-full backdrop-blur-md transition-[background-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.95] border border-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               >
                 <X className="w-6 h-6" />
@@ -899,9 +1003,8 @@ const JewelryPage: React.FC = () => {
 
                 {/* Image */}
                 <AnimatePresence initial={false} custom={direction}>
-                  <m.img
+                  <m.div
                     key={selectedIndex}
-                    src={galleryItems[selectedIndex].image_url}
                     custom={direction}
                     variants={variants}
                     initial="enter"
@@ -915,9 +1018,16 @@ const JewelryPage: React.FC = () => {
                     dragConstraints={{ left: 0, right: 0 }}
                     dragElastic={1}
                     onDragEnd={handleDragEnd}
-                    className="absolute max-w-full max-h-full object-contain touch-pan-y"
-                    alt={currentItem?.title || currentItem?.name || `תמונת השראה בגלריה ${selectedIndex + 1}`}
-                  />
+                    className="absolute inset-0 flex items-center justify-center touch-pan-y"
+                  >
+                    <SmartImage
+                      src={galleryItems[selectedIndex].image_url}
+                      alt={buildGalleryAltText(currentItem)}
+                      fit="contain"
+                      priority
+                      className="w-full h-full bg-brand-dark/90"
+                    />
+                  </m.div>
                 </AnimatePresence>
               </div>
 
@@ -947,7 +1057,7 @@ const JewelryPage: React.FC = () => {
                                     </div>
                                     <div>
                                       <p className="text-slate-200 font-medium text-sm">{item.name}</p>
-                                      <p className="text-[10px] text-slate-500 uppercase tracking-wider">{item.category}</p>
+                                      <p className="text-[10px] text-slate-500 tracking-wider">{translateCategoryHe(item.category, item.name)}</p>
                                     </div>
                                   </div>
                                   <Money amount={item.price} className="text-white font-serif" />
@@ -1051,7 +1161,7 @@ const JewelryPage: React.FC = () => {
                                   </div>
                                   <div>
                                     <p className={`font-medium text-sm ${isSelected ? 'text-white' : 'text-slate-400'}`}>{item.name}</p>
-                                    <p className="text-[10px] text-slate-500">{item.category}</p>
+                                    <p className="text-[10px] text-slate-500">{translateCategoryHe(item.category, item.name)}</p>
                                   </div>
                                 </div>
                                 <Money amount={item.price} className={isSelected ? 'text-brand-primary font-bold' : 'text-slate-500'} />
@@ -1067,7 +1177,7 @@ const JewelryPage: React.FC = () => {
                           <Money amount={selectedPrice} className="text-2xl font-serif text-white" />
                         </div>
                         <Button onClick={handleFinalBooking} className="w-full min-h-[44px] py-3.5 text-base sm:text-lg shadow-xl" disabled={selectedServices.length === 0}>
-                          המשך לקביעת תור ({pluralizeHebrew(selectedServices.length, 'פריט אחד', `${selectedServices.length} פריטים`)})
+                          המשיכי לקביעת תור ({pluralizeHebrew(selectedServices.length, 'פריט אחד', `${selectedServices.length} פריטים`)})
                         </Button>
                       </div>
                     </m.div>
@@ -1098,14 +1208,16 @@ const JewelryPage: React.FC = () => {
               <SmartImage
                 src={selectedDetailItem.image_url}
                 alt={selectedDetailItem.name}
-                className="w-full h-full object-cover"
+                fit="contain"
+                priority
+                className="w-full h-full bg-brand-dark/60 p-3"
               />
               <button
                 ref={detailCloseBtnRef}
                 type="button"
                 onClick={() => setSelectedDetailItem(null)}
-                aria-label="סגור פרטי תכשיט"
-                className="absolute top-3 right-3 min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                aria-label="סגירת פרטי תכשיט"
+                className="absolute top-3 right-3 z-20 min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1113,7 +1225,9 @@ const JewelryPage: React.FC = () => {
             <div className="p-6 space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs text-brand-primary font-medium">{selectedDetailItem.category}</p>
+                  <p className="text-xs text-brand-primary font-medium">
+                    {translateCategoryHe(selectedDetailItem.category, selectedDetailItem.name)}
+                  </p>
                   <h3 className="text-2xl font-serif text-white">{selectedDetailItem.name}</h3>
                 </div>
                 <Money amount={selectedDetailItem.price} className="text-2xl font-serif font-bold text-brand-primary shrink-0" />
@@ -1124,6 +1238,12 @@ const JewelryPage: React.FC = () => {
               )}
 
               <dl className="grid grid-cols-2 gap-3 text-xs bg-white/5 rounded-2xl p-4 border border-white/10">
+                <div>
+                  <dt className="text-slate-400">קטגוריה</dt>
+                  <dd className="text-white font-medium">
+                    {translateCategoryHe(selectedDetailItem.category, selectedDetailItem.name)}
+                  </dd>
+                </div>
                 <div>
                   <dt className="text-slate-400">זמינות במלאי</dt>
                   <dd className={selectedDetailItem.in_stock === false ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'}>

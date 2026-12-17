@@ -253,15 +253,15 @@ try {
   await waitForText(page, '₪90');
 
   // Advance through AI Stylist skip -> Closed calendar waitlist (waitlist form is directly visible, no date picker or disabled Next)
-  await clickButtonByText(page, 'המשך לשלב הבא');
-  await waitForText(page, 'דלג על השלב');
-  await clickButtonByText(page, 'דלג על השלב');
+  await clickButtonByText(page, 'המשיכי לשלב הבא');
+  await waitForText(page, 'דלגי על השלב');
+  await clickButtonByText(page, 'דלגי על השלב');
   await waitForText(page, 'הזמנת תורים אונליין אינה פתוחה כרגע');
 
   const closedChecks = await page.evaluate(() => {
     const text = document.body.innerText;
     const hasNextBtn = Array.from(document.querySelectorAll('button')).some((b) =>
-      (b.textContent || '').includes('המשך לשלב הבא')
+      (b.textContent || '').includes('המשיכי לשלב הבא')
     );
     const hasBackAria = Boolean(document.querySelector('button[aria-label="חזרה לשלב הקודם"]'));
     const hasRestoredBanner = text.includes('שוחזרה טיוטת הזמנה');
@@ -281,7 +281,7 @@ try {
     if (inputs[0]) setVal(inputs[0], 'מאיה לוי');
     if (inputs[1]) setVal(inputs[1], '0541112233');
   });
-  await clickButtonByText(page, 'שמור פניה ברשימת ההמתנה');
+  await clickButtonByText(page, 'הצטרפי לרשימת ההמתנה');
   await waitForText(page, 'פנייתך נשמרה ברשימת ההמתנה של הסטודיו');
   const closedInspect = await inspectFixture(baseUrl);
   assert.equal(closedInspect.waitlist.length, 1);
@@ -297,10 +297,10 @@ try {
   await dismissCookieBannerIfPresent(page);
   await waitForText(page, 'לוב (תנוך)');
   await clickButtonByText(page, 'לוב (תנוך)');
-  await clickButtonByText(page, 'המשך לשלב הבא');
-  await waitForText(page, 'דלג על השלב');
-  await clickButtonByText(page, 'דלג על השלב');
-  await waitForText(page, 'בחר תאריך');
+  await clickButtonByText(page, 'המשיכי לשלב הבא');
+  await waitForText(page, 'דלגי על השלב');
+  await clickButtonByText(page, 'דלגי על השלב');
+  await waitForText(page, 'בחרי תאריך');
 
   // Select first available open day pill then first available time slot
   await page.waitForFunction(
@@ -318,7 +318,7 @@ try {
       (b) => /^\d{2}:\d{2}$/.test((b.textContent || '').trim()) && b.getAttribute('aria-pressed') === 'true'
     )
   );
-  await clickButtonByText(page, 'המשך לשלב הבא');
+  await clickButtonByText(page, 'המשיכי לשלב הבא');
 
   await waitForText(page, 'הערות נוספות');
   await dismissCookieBannerIfPresent(page);
@@ -348,7 +348,7 @@ try {
     () => Array.from(document.querySelectorAll('input[type="email"]')).find((i) => i.getBoundingClientRect().width > 0),
     'shira@example.com'
   );
-  await clickButtonByText(page, 'המשך לשלב הבא');
+  await clickButtonByText(page, 'המשיכי לשלב הבא');
 
   await waitForText(page, 'סקירה סופית לפני שליחה');
   await dismissCookieBannerIfPresent(page);
@@ -391,7 +391,7 @@ try {
   await page.mouse.move(endX, endY, { steps: 5 });
   await page.mouse.up();
 
-  await clickButtonByText(page, 'אשר וקבע תור');
+  await clickButtonByText(page, 'אשרי וקבעי תור');
   await waitForText(page, 'בקשתך התקבלה בהצלחה!');
   await waitForText(page, 'מספר פניה מאומת בשרת');
   await new Promise((r) => setTimeout(r, 350));
@@ -600,13 +600,15 @@ try {
       logoTop: logoRect ? logoRect.top : -1,
       nestedButtonsInLinks,
       overflow,
-      hasVersion: footerText.includes('2026.12.17-qa2'),
+      hasQaVersion: footerText.includes('2026.12.17-qa2'),
+      hasPublicAdminLink: Boolean(document.querySelector('nav a[href="#/admin"]')),
     };
   });
   assert.ok(heroChecks.logoTop >= heroChecks.navBottom, `Hero logo clipped under navbar at 320px: logoTop=${heroChecks.logoTop}, navBottom=${heroChecks.navBottom}`);
   assert.equal(heroChecks.nestedButtonsInLinks, 0, 'Home CTAs must not nest <button> inside <a>');
   assert.ok(heroChecks.overflow <= 1, `320px horizontal overflow: ${heroChecks.overflow}px`);
-  assert.ok(heroChecks.hasVersion, 'Footer must display current release version 2026.12.17-qa2');
+  assert.equal(heroChecks.hasQaVersion, false, 'Public footer must not display internal QA version');
+  assert.equal(heroChecks.hasPublicAdminLink, false, 'Public navbar must not expose Admin login link');
 
   // Test prefers-reduced-motion: reduce -> immediate static logo
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);

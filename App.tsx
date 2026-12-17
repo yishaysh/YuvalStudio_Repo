@@ -8,6 +8,7 @@ import { DEFAULT_STUDIO_DETAILS, DEFAULT_WORKING_HOURS } from './constants';
 import { AuthProvider } from './contexts/AuthContext';
 import { AccessibilityProvider } from './contexts/AccessibilityContext';
 import { Navbar } from './components/Navbar';
+import { RouteMeta } from './components/RouteMeta';
 import { StudioLogoMark } from './components/StudioLogoMark';
 import { NavigationModal } from './components/ui';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -20,7 +21,6 @@ import { JewelryCartProvider } from './contexts/JewelryCartContext';
 import { JewelryCartDrawer } from './components/jewelry/JewelryCartDrawer';
 import { QuickBuyModal } from './components/jewelry/QuickBuyModal';
 import { FloatingCartButton } from './components/jewelry/FloatingCartButton';
-import { APP_RELEASE_VERSION } from './shared/release';
 import { sanitizeExternalUrl } from './shared/validation';
 import { formatMinutesToHHMM, isStudioCompletelyClosed, parseTimeEndpointToMinutes, type WorkingHoursMap } from './shared/availability';
 
@@ -50,10 +50,23 @@ const ScrollToTop = () => {
   return null;
 };
 
-// Loading Component - Lightweight
+// Loading Component - Tasteful dark skeleton placeholder
 const PageLoader = () => (
-  <div className="min-h-[60vh] flex items-center justify-center">
-    <div className="w-6 h-6 border-2 border-brand-primary border-t-transparent animate-spin rounded-full"></div>
+  <div
+    className="min-h-[60vh] container mx-auto px-6 py-12 space-y-8 animate-pulse"
+    aria-busy="true"
+    aria-label="טוען עמוד"
+  >
+    <div className="max-w-xl mx-auto space-y-4 flex flex-col items-center">
+      <div className="h-4 w-32 rounded-full bg-brand-surface border border-white/5" />
+      <div className="h-10 w-72 sm:w-96 rounded-2xl bg-brand-surface border border-white/5" />
+      <div className="h-4 w-64 rounded-full bg-brand-surface/70" />
+    </div>
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
+      <div className="h-48 rounded-2xl bg-brand-surface/80 border border-white/5" />
+      <div className="h-48 rounded-2xl bg-brand-surface/80 border border-white/5" />
+      <div className="h-48 rounded-2xl bg-brand-surface/80 border border-white/5" />
+    </div>
   </div>
 );
 
@@ -71,7 +84,7 @@ const ReferralTracker = () => {
 
 // Footer Cookie Settings Trigger Button
 const FooterCookieButton: React.FC<{ className?: string; label?: string }> = ({
-  className = "hover:text-brand-primary transition-colors text-right",
+  className = "min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors text-right",
   label = "ניהול העדפות עוגיות"
 }) => {
   const { openSettingsModal } = useCookieConsent();
@@ -123,16 +136,24 @@ function getFooterHoursLines(workingHours: WorkingHoursMap): string[] {
   return lines.length > 0 ? lines : ['קבלת קהל בתיאום תור מראש דרך האתר'];
 }
 
+function normalizeInstagramUrl(url?: string): string {
+  if (!url || url.includes('/stories/highlights/')) {
+    return 'https://www.instagram.com/yuval_studio/';
+  }
+  return url;
+}
+
 const App: React.FC = () => {
   const [studioName, setStudioName] = useState(DEFAULT_STUDIO_DETAILS.name);
   const [address, setAddress] = useState(DEFAULT_STUDIO_DETAILS.address);
   const [phone, setPhone] = useState(DEFAULT_STUDIO_DETAILS.phone);
   const [email, setEmail] = useState(DEFAULT_STUDIO_DETAILS.email);
-  const [instagramUrl, setInstagramUrl] = useState(DEFAULT_STUDIO_DETAILS.instagram_url);
+  const [instagramUrl, setInstagramUrl] = useState(normalizeInstagramUrl(DEFAULT_STUDIO_DETAILS.instagram_url));
   const [coordinates, setCoordinates] = useState(DEFAULT_STUDIO_DETAILS.coordinates);
   const [businessName, setBusinessName] = useState(DEFAULT_STUDIO_DETAILS.business_name || 'יובל שבלב - סטודיו לפירסינג ותכשיטים');
   const [registrationNumber, setRegistrationNumber] = useState(DEFAULT_STUDIO_DETAILS.registration_number || 'ע.מ 318854291');
   const [workingHours, setWorkingHours] = useState<WorkingHoursMap>(DEFAULT_WORKING_HOURS);
+  const [showStyleMatcher, setShowStyleMatcher] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
 
   useEffect(() => {
@@ -141,6 +162,7 @@ const App: React.FC = () => {
       .getBootstrap()
       .then((boot) => {
         const settings = boot.settings;
+        setShowStyleMatcher(settings?.enable_style_matcher === true);
         if (settings?.working_hours) {
           setWorkingHours(settings.working_hours);
         }
@@ -159,9 +181,11 @@ const App: React.FC = () => {
           }
           if (settings.studio_details.instagram_url) {
             setInstagramUrl(
-              sanitizeExternalUrl(
-                settings.studio_details.instagram_url,
-                DEFAULT_STUDIO_DETAILS.instagram_url
+              normalizeInstagramUrl(
+                sanitizeExternalUrl(
+                  settings.studio_details.instagram_url,
+                  DEFAULT_STUDIO_DETAILS.instagram_url
+                )
               )
             );
           }
@@ -179,7 +203,9 @@ const App: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const safeInstagramHref = sanitizeExternalUrl(instagramUrl, DEFAULT_STUDIO_DETAILS.instagram_url);
+  const safeInstagramHref = normalizeInstagramUrl(
+    sanitizeExternalUrl(instagramUrl, DEFAULT_STUDIO_DETAILS.instagram_url)
+  );
   const waPhone = getStudioWhatsAppPhone(phone);
   const footerHoursLines = getFooterHoursLines(workingHours);
 
@@ -207,6 +233,7 @@ const App: React.FC = () => {
             </a>
 
             <ScrollToTop />
+            <RouteMeta />
             <ReferralTracker />
             <Navbar />
             <AccessibilityMenu />
@@ -258,7 +285,7 @@ const App: React.FC = () => {
           </Suspense>
         </main>
 
-        <footer role="contentinfo" aria-label="מידע על הסטודיו וקישורים משפטיים" className="bg-brand-surface py-16 border-t border-white/5 text-right">
+        <footer role="contentinfo" aria-label="מידע על הסטודיו וקישורים משפטיים" className="bg-brand-surface pt-16 pb-28 sm:pb-24 border-t border-white/5 text-right">
           <div className="container mx-auto px-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
               {/* Col 1: Business Identity & Registration */}
@@ -268,7 +295,7 @@ const App: React.FC = () => {
                   <span className="text-xl font-serif text-white">Yuval Studio</span>
                 </div>
                 <p className="text-slate-400 text-sm leading-relaxed">
-                  סטודיו בוטיק מקצועי לפירסינג ותכשיטנות גוף. סטריליזציה ברמה רפואית, מחטי פירסינג חד-פעמיות, תכשיטי טיטניום ASTM F-136 וזהב מלא 14K/18K.
+                  סטודיו בוטיק מקצועי לפירסינג ותכשיטנות גוף. סטריליזציה ברמה רפואית, מחטי פירסינג חד-פעמיות, תכשיטי טיטניום ASTM F-136 וזהב מלא 14K.
                 </p>
                 <div className="pt-2 border-t border-white/5 space-y-1 text-xs text-slate-400">
                   <p className="text-slate-300 font-medium">{businessName}</p>
@@ -277,48 +304,50 @@ const App: React.FC = () => {
               </div>
 
               {/* Col 2: Quick Links */}
-              <div className="space-y-4">
-                <h4 className="text-white font-serif font-medium text-base">ניווט מהיר</h4>
-                <ul className="space-y-2.5 text-sm text-slate-400">
+              <div className="space-y-2">
+                <h4 className="text-white font-serif font-medium text-base mb-2">ניווט מהיר</h4>
+                <ul className="space-y-0.5 text-sm text-slate-400">
                   <li>
-                    <Link to="/" className="hover:text-brand-primary transition-colors">דף הבית</Link>
+                    <Link to="/" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">דף הבית</Link>
                   </li>
                   <li>
-                    <Link to="/booking" className="hover:text-brand-primary transition-colors">הזמנת תור לפירסינג</Link>
+                    <Link to="/booking" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">הזמנת תור לפירסינג</Link>
                   </li>
                   <li>
-                    <Link to="/services" className="hover:text-brand-primary transition-colors">מחירון שירותים</Link>
+                    <Link to="/services" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">מחירון שירותים</Link>
                   </li>
                   <li>
-                    <Link to="/jewelry" className="hover:text-brand-primary transition-colors">גלריית תכשיטים</Link>
+                    <Link to="/jewelry" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">גלריית תכשיטים</Link>
                   </li>
                   <li>
-                    <Link to="/aftercare" className="hover:text-brand-primary transition-colors">הוראות טיפול והחלמה</Link>
+                    <Link to="/aftercare" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">הוראות טיפול והחלמה</Link>
                   </li>
-                  <li>
-                    <Link to="/style-matcher" className="hover:text-brand-primary transition-colors">סטייל מאצ&apos;ר AI</Link>
-                  </li>
+                  {showStyleMatcher && (
+                    <li>
+                      <Link to="/style-matcher" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">סטייל מאצ&apos;ר</Link>
+                    </li>
+                  )}
                 </ul>
               </div>
 
               {/* Col 3: Legal & Regulatory Policies */}
-              <div className="space-y-4">
-                <h4 className="text-white font-serif font-medium text-base">תקנון ומדיניות</h4>
-                <ul className="space-y-2.5 text-sm text-slate-400">
+              <div className="space-y-2">
+                <h4 className="text-white font-serif font-medium text-base mb-2">תקנון ומדיניות</h4>
+                <ul className="space-y-0.5 text-sm text-slate-400">
                   <li>
-                    <Link to="/terms" className="hover:text-brand-primary transition-colors">תקנון ותנאי שימוש</Link>
+                    <Link to="/terms" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">תקנון ותנאי שימוש</Link>
                   </li>
                   <li>
-                    <Link to="/privacy" className="hover:text-brand-primary transition-colors">מדיניות פרטיות ואבטחת מידע</Link>
+                    <Link to="/privacy" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">מדיניות פרטיות ואבטחת מידע</Link>
                   </li>
                   <li>
-                    <Link to="/refunds" className="hover:text-brand-primary transition-colors">מדיניות ביטולים והחזרים</Link>
+                    <Link to="/refunds" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">מדיניות ביטולים והחזרים</Link>
                   </li>
                   <li>
-                    <Link to="/shipping" className="hover:text-brand-primary transition-colors">מדיניות משלוחים והספקה</Link>
+                    <Link to="/shipping" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">מדיניות משלוחים והספקה</Link>
                   </li>
                   <li>
-                    <Link to="/accessibility-statement" className="hover:text-brand-primary transition-colors">הצהרת נגישות (ת&quot;י 5568 AA)</Link>
+                    <Link to="/accessibility-statement" className="min-h-[44px] inline-flex items-center hover:text-brand-primary transition-colors">הצהרת נגישות (ת&quot;י 5568 AA)</Link>
                   </li>
                   <li>
                     <FooterCookieButton />
@@ -329,29 +358,33 @@ const App: React.FC = () => {
               {/* Col 4: Verified Contact & Location */}
               <div className="space-y-4">
                 <h4 className="text-white font-serif font-medium text-base">יצירת קשר ושעות פעילות</h4>
-                <ul className="space-y-3 text-sm text-slate-400">
+                <ul className="space-y-2 text-sm text-slate-400">
                   <li className="flex items-start gap-2.5">
-                    <MapPin className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
+                    <MapPin className="w-4 h-4 text-brand-primary shrink-0 mt-3" aria-hidden="true" />
                     <div>
-                      <button onClick={() => setIsNavOpen(true)} className="hover:text-white hover:underline transition-colors text-right">
+                      <button
+                        type="button"
+                        onClick={() => setIsNavOpen(true)}
+                        className="min-h-[44px] inline-flex items-center hover:text-white hover:underline transition-colors text-right"
+                      >
                         {address}
                       </button>
                       <span className="block text-xs text-slate-500">חניה נגישה במקום</span>
                     </div>
                   </li>
-                  <li>
-                    <span className="text-slate-400">טלפון: </span>
-                    <a href={`tel:${phone}`} className="hover:text-white transition-colors">
+                  <li className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-slate-400">טלפון:</span>
+                    <a href={`tel:${phone}`} className="min-h-[44px] inline-flex items-center hover:text-white transition-colors">
                       <bdi dir="ltr">{phone}</bdi>
                     </a>
                     {waPhone && (
                       <>
-                        {' '}•{' '}
+                        <span aria-hidden="true">•</span>
                         <a
                           href={`https://wa.me/${waPhone}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-emerald-400 hover:underline"
+                          className="min-h-[44px] inline-flex items-center text-emerald-400 hover:underline"
                         >
                           WhatsApp
                         </a>
@@ -359,12 +392,12 @@ const App: React.FC = () => {
                     )}
                   </li>
                   <li>
-                    <a href={`mailto:${email}`} className="hover:text-white transition-colors">
-                      דוא&quot;ל: <bdi dir="ltr">{email}</bdi>
+                    <a href={`mailto:${email}`} className="min-h-[44px] inline-flex items-center gap-1 hover:text-white transition-colors">
+                      <span>דוא&quot;ל:</span>{' '}<bdi dir="ltr">{email}</bdi>
                     </a>
                   </li>
                   <li className="flex items-start gap-2 pt-1 text-xs text-slate-400">
-                    <Clock className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
+                    <Clock className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="space-y-0.5">
                       {footerHoursLines.map((line, i) => (
                         <p key={i}>{line}</p>
@@ -380,10 +413,10 @@ const App: React.FC = () => {
                         href={safeInstagramHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-brand-primary hover:text-brand-dark transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] border border-white/10"
+                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/5 flex items-center justify-center hover:bg-brand-primary hover:text-brand-dark transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] border border-white/10"
                         aria-label="עמוד האינסטגרם של יובל סטודיו"
                       >
-                        <Instagram className="w-4 h-4" />
+                        <Instagram className="w-4 h-4" aria-hidden="true" />
                       </a>
                     )}
                   </div>
@@ -400,20 +433,18 @@ const App: React.FC = () => {
             {/* Bottom Sub-bar */}
             <div className="border-t border-white/5 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
               <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-right">
-                <span>© 2026 {studioName}. כל הזכויות שמורות.</span>
+                <span>© 2026{' '}{studioName}. כל הזכויות שמורות.</span>
                 <span className="hidden sm:inline text-white/10">|</span>
                 <span>{businessName} ({registrationNumber})</span>
-                <span className="hidden sm:inline text-white/10">|</span>
-                <span className="text-slate-500">גרסה {APP_RELEASE_VERSION}</span>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-4">
-                <Link to="/terms" className="hover:text-slate-300 transition-colors">תקנון</Link>
-                <Link to="/privacy" className="hover:text-slate-300 transition-colors">פרטיות</Link>
-                <Link to="/refunds" className="hover:text-slate-300 transition-colors">ביטולים</Link>
-                <Link to="/shipping" className="hover:text-slate-300 transition-colors">משלוחים</Link>
-                <Link to="/accessibility-statement" className="hover:text-slate-300 transition-colors">הצהרת נגישות</Link>
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+                <Link to="/terms" className="min-h-[44px] inline-flex items-center hover:text-slate-300 transition-colors">תקנון</Link>
+                <Link to="/privacy" className="min-h-[44px] inline-flex items-center hover:text-slate-300 transition-colors">פרטיות</Link>
+                <Link to="/refunds" className="min-h-[44px] inline-flex items-center hover:text-slate-300 transition-colors">ביטולים</Link>
+                <Link to="/shipping" className="min-h-[44px] inline-flex items-center hover:text-slate-300 transition-colors">משלוחים</Link>
+                <Link to="/accessibility-statement" className="min-h-[44px] inline-flex items-center hover:text-slate-300 transition-colors">הצהרת נגישות</Link>
                 <FooterCookieButton
-                  className="hover:text-slate-300 transition-colors"
+                  className="min-h-[44px] inline-flex items-center hover:text-slate-300 transition-colors"
                   label="הגדרות עוגיות"
                 />
               </div>

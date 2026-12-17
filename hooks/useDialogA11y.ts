@@ -9,12 +9,31 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
+function isElementVisible(el: HTMLElement): boolean {
+  if (el.hasAttribute('disabled') || el.getAttribute('aria-hidden') === 'true') return false;
+  const style = getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  if (el.offsetParent !== null || style.position === 'fixed') return true;
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(el => {
-    if (el.hasAttribute('disabled') || el.getAttribute('aria-hidden') === 'true') return false;
-    // Skip visually hidden / display:none ancestors
-    return el.offsetParent !== null || getComputedStyle(el).position === 'fixed';
-  });
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(el =>
+    isElementVisible(el)
+  );
+}
+
+function getVisibleAccessibilityTrigger(container: HTMLElement): HTMLElement | null {
+  // Exclude the trigger from the Tab cycle when the Accessibility Menu dialog itself is topmost
+  if (container.hasAttribute('data-a11y-dialog') || container.closest('.a11y-menu-anchor')) {
+    return null;
+  }
+  const trigger = document.querySelector<HTMLElement>('button[data-a11y-trigger="true"]');
+  if (!trigger || container.contains(trigger) || !isElementVisible(trigger)) {
+    return null;
+  }
+  return trigger;
 }
 
 // Reference-counted stack of open dialogs for scroll locking, overlay suppression,
@@ -110,7 +129,12 @@ export function useDialogA11y({
       }
 
       if (event.key === 'Tab') {
-        const focusables = getFocusableElements(container);
+        const containerFocusables = getFocusableElements(container);
+        const a11yTrigger = getVisibleAccessibilityTrigger(container);
+        const focusables = a11yTrigger
+          ? [...containerFocusables, a11yTrigger]
+          : containerFocusables;
+
         if (focusables.length === 0) {
           event.preventDefault();
           container.focus({ preventScroll: true });
@@ -119,17 +143,25 @@ export function useDialogA11y({
 
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
+        const lastInContainer = containerFocusables[containerFocusables.length - 1] ?? null;
         const active = document.activeElement as HTMLElement | null;
+        const isInsideCycle = Boolean(active && (container.contains(active) || active === a11yTrigger));
 
         if (event.shiftKey) {
-          if (!active || active === first || !container.contains(active)) {
+          if (!active || active === first || !isInsideCycle) {
             event.preventDefault();
             last.focus();
+          } else if (a11yTrigger && active === a11yTrigger && lastInContainer) {
+            event.preventDefault();
+            lastInContainer.focus();
           }
         } else {
-          if (!active || active === last || !container.contains(active)) {
+          if (!active || active === last || !isInsideCycle) {
             event.preventDefault();
             first.focus();
+          } else if (a11yTrigger && lastInContainer && active === lastInContainer) {
+            event.preventDefault();
+            a11yTrigger.focus();
           }
         }
       }

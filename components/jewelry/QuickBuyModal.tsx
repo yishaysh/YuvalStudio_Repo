@@ -16,6 +16,7 @@ import { useJewelryCart } from '../../contexts/JewelryCartContext';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { Money } from '../Money';
 import { useJewelryCheckout } from './useJewelryCheckout';
+import { translateCategoryHe } from '../../shared/serviceInfo';
 
 const m = motion as any;
 const QUICKBUY_DRAFT_KEY = 'yuval_quickbuy_draft_v1';
@@ -174,21 +175,38 @@ export const QuickBuyModal: React.FC = () => {
                 )}
 
                 {/* Product Summary Card */}
-                <div className="p-4 bg-brand-dark/50 border border-white/5 rounded-2xl flex gap-4 items-center">
+                <div className="p-4 bg-brand-dark/50 border border-white/5 rounded-2xl flex gap-4 items-start">
                   <img
                     src={quickBuyItem.image_url}
                     alt={quickBuyItem.name}
-                    className="w-20 h-20 rounded-xl object-cover border border-white/10 shrink-0"
+                    className="w-20 h-20 rounded-xl object-contain bg-brand-dark/60 p-2 border border-white/10 shrink-0"
                   />
                   <div className="flex-1 min-w-0">
-                    <span className="text-[10px] text-brand-primary font-medium tracking-wider uppercase block">{quickBuyItem.category}</span>
-                    <h4 className="text-base font-medium text-white truncate">{quickBuyItem.name}</h4>
-                    <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">{quickBuyItem.description}</p>
-                    <Money amount={quickBuyItem.price} className="text-sm font-serif font-bold text-brand-primary mt-1 block" />
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span className="text-[10px] text-brand-primary font-medium tracking-wider block">
+                        {translateCategoryHe(quickBuyItem.category, quickBuyItem.name)}
+                      </span>
+                      <span className="text-slate-600 text-[10px]">•</span>
+                      <span
+                        className={`text-[10px] font-medium ${
+                          quickBuyItem.in_stock === false ? 'text-red-400' : 'text-emerald-400'
+                        }`}
+                      >
+                        {quickBuyItem.in_stock === false ? 'אזל מהמלאי' : 'במלאי'}
+                      </span>
+                    </div>
+                    <h4 className="text-base font-medium text-white leading-snug">{quickBuyItem.name}</h4>
+                    {quickBuyItem.material && (
+                      <p className="text-[11px] text-slate-300 mt-0.5">חומר: {quickBuyItem.material}</p>
+                    )}
+                    {quickBuyItem.description && (
+                      <p className="text-xs text-slate-400 line-clamp-2 mt-1 leading-relaxed">{quickBuyItem.description}</p>
+                    )}
+                    <Money amount={quickBuyItem.price} className="text-sm font-serif font-bold text-brand-primary mt-1.5 block" />
                   </div>
 
                   {/* Quantity selector */}
-                  <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-xl p-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-xl p-1.5 shrink-0 self-center">
                     <button
                       type="button"
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
@@ -397,7 +415,7 @@ export const QuickBuyModal: React.FC = () => {
                 className="w-full py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-medium text-xs flex items-center justify-center gap-1.5 transition-colors duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>שמור הזמנה באתר ופתח בוואטסאפ</span>
+                <span>שמירת הזמנה באתר ופתיחה בוואטסאפ</span>
               </button>
 
               <button
