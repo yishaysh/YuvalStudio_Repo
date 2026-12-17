@@ -75,8 +75,12 @@ const Home: React.FC = () => {
               <Sparkles className="w-3 h-3 text-brand-primary" aria-hidden="true" />
               <span className="text-xs uppercase tracking-widest text-slate-200 font-medium">אומנות הגוף והנפש</span>
             </div>
-            <h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-serif mb-4 md:mb-6 leading-tight text-white tracking-tight drop-shadow-2xl">
-              הסטודיו של{'\u00A0'}<span className="text-brand-primary italic">יובל</span>
+            <h1
+              aria-label="הסטודיו של יובל"
+              className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-serif mb-4 md:mb-6 leading-tight text-white tracking-tight drop-shadow-2xl"
+            >
+              <span aria-hidden="true">הסטודיו של{'\u00A0'}</span>
+              <span aria-hidden="true" className="text-brand-primary italic">יובל</span>
             </h1>
             <p className="text-white text-base sm:text-lg md:text-2xl font-light max-w-2xl mx-auto mb-7 md:mb-9 leading-relaxed drop-shadow-lg text-shadow-sm">
               חלל אינטימי ומקצועי המוקדש לאסתטיקה ודיוק.

@@ -437,7 +437,9 @@ const App: React.FC = () => {
             {/* Bottom Sub-bar */}
             <div className="border-t border-white/5 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
               <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-right">
-                <span>{`© 2026\u00A0${studioName}. כל הזכויות שמורות.`}</span>
+                <span aria-label={`© 2026 ${studioName}. כל הזכויות שמורות.`}>
+                  <span aria-hidden="true">© 2026{'\u00A0'}{studioName}. כל הזכויות שמורות.</span>
+                </span>
                 <span className="hidden sm:inline text-white/10">|</span>
                 <span>{businessName} ({registrationNumber})</span>
               </div>
