@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    Calendar, Clock, Check, Loader2, ArrowRight, ArrowLeft, Droplets, Send, FileText, Eraser, Trash2, ShoppingBag, ChevronDown, ChevronUp, Ticket, X, Camera, Image as ImageIcon, CheckCircle, Info, ChevronRight, Wand2, Sparkles, CheckCircle2, AlertCircle, Upload, BrainCircuit, Plus, User
+    Calendar, Clock, Check, Loader2, ArrowRight, ArrowLeft, Droplets, Send, FileText, Eraser, Trash2, ShoppingBag, ChevronDown, ChevronUp, Ticket, X, Camera, Image as ImageIcon, CheckCircle, Info, ChevronRight, Wand2, Sparkles, CheckCircle2, AlertCircle, Upload, BrainCircuit, Plus, User, RefreshCw
 } from 'lucide-react';
 import { Appointment, Service, BookingStep, StudioSettings, Coupon } from '../types';
 import { api, ApiError, DayAvailabilityResult, TimeSlot } from '../services/mockApi';
@@ -473,6 +473,9 @@ const Booking: React.FC = () => {
     const [detailsErrors, setDetailsErrors] = useState<Record<string, string>>({});
     const [bookingError, setBookingError] = useState<string | null>(null);
     const [initError, setInitError] = useState<string | null>(null);
+    const [isLoadingBootstrap, setIsLoadingBootstrap] = useState(true);
+    const [bootstrapRetryKey, setBootstrapRetryKey] = useState(0);
+    const [availabilityRetryKey, setAvailabilityRetryKey] = useState(0);
     const [restoredDraftBanner, setRestoredDraftBanner] = useState(false);
     const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -524,6 +527,19 @@ const Booking: React.FC = () => {
     const datePickerRef = useRef<HTMLInputElement>(null);
     const anatomyInputRef = useRef<HTMLInputElement>(null);
     const idempotencyKeyRef = useRef<string | null>(null);
+    const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+    const previousStepRef = useRef<BookingStep>(step);
+    const hasInitializedDraftRef = useRef(false);
+    const initialDraftCheckedRef = useRef(false);
+    const initialStoredDraftRef = useRef<string | null>(
+        (() => {
+            try {
+                return localStorage.getItem(BOOKING_DRAFT_KEY);
+            } catch {
+                return null;
+            }
+        })()
+    );
     const location = useLocation();
     const navigate = useNavigate();
     const { user, profile, signInWithGoogle } = useAuth();
@@ -547,9 +563,13 @@ const Booking: React.FC = () => {
 
     // --- Initialization (Single Bootstrap Fetch + Local Unsent Draft Recovery) ---
     useEffect(() => {
+        let cancelled = false;
         const init = async () => {
+            setIsLoadingBootstrap(true);
+            setInitError(null);
             try {
                 const bootstrap = await api.getBootstrap();
+                if (cancelled) return;
                 const fetchedServices = bootstrap.services || [];
                 const fetchedSettings = bootstrap.settings;
                 const fetchedGallery = bootstrap.gallery || { items: [] };
@@ -567,30 +587,30 @@ const Booking: React.FC = () => {
                 const aiSetting = (fetchedSettings as any)?.enable_ai;
                 setIsAiEnabled(aiSetting !== false);
 
-                if (location.state) {
-                    const enableAi = (fetchedSettings as any)?.enable_ai !== false;
+                if (!initialDraftCheckedRef.current) {
+                    initialDraftCheckedRef.current = true;
+                    if (location.state) {
+                        const enableAi = (fetchedSettings as any)?.enable_ai !== false;
 
-                    if (location.state.preSelectedServices) {
-                        const preSelected = location.state.preSelectedServices as Service[];
-                        const validPreSelected = preSelected.filter(ps => fetchedServices.some(s => s.id === ps.id));
-                        if (validPreSelected.length > 0) {
-                            setSelectedServices(validPreSelected);
-                            const shouldSkipAi = location.state.skipAi || !enableAi;
-                            setStep(shouldSkipAi ? BookingStep.SELECT_DATE : BookingStep.AI_STYLIST);
+                        if (location.state.preSelectedServices) {
+                            const preSelected = location.state.preSelectedServices as Service[];
+                            const validPreSelected = preSelected.filter(ps => fetchedServices.some(s => s.id === ps.id));
+                            if (validPreSelected.length > 0) {
+                                setSelectedServices(validPreSelected);
+                                const shouldSkipAi = location.state.skipAi || !enableAi;
+                                setStep(shouldSkipAi ? BookingStep.SELECT_DATE : BookingStep.AI_STYLIST);
+                            }
+                        } else if (location.state.preSelectedJewelry) {
+                            const preSelectedJ = location.state.preSelectedJewelry;
+                            if (preSelectedJ.length > 0) {
+                                setSelectedJewelry(preSelectedJ);
+                                setStep(BookingStep.SELECT_SERVICE);
+                            }
                         }
-                    } else if (location.state.preSelectedJewelry) {
-                        const preSelectedJ = location.state.preSelectedJewelry;
-                        if (preSelectedJ.length > 0) {
-                            setSelectedJewelry(preSelectedJ);
-                            setStep(BookingStep.SELECT_SERVICE);
-                        }
-                    }
-                    window.history.replaceState({}, document.title);
-                } else {
-                    try {
-                        const rawDraft = localStorage.getItem(BOOKING_DRAFT_KEY);
-                        if (rawDraft) {
-                            const draft = JSON.parse(rawDraft);
+                        window.history.replaceState({}, document.title);
+                    } else if (initialStoredDraftRef.current) {
+                        try {
+                            const draft = JSON.parse(initialStoredDraftRef.current);
                             if (draft && (draft.formData?.name || draft.formData?.phone || draft.selectedServiceIds?.length)) {
                                 if (draft.formData) {
                                     setFormData(prev => ({ ...prev, ...draft.formData }));
@@ -604,10 +624,11 @@ const Booking: React.FC = () => {
                                 }
                                 setRestoredDraftBanner(true);
                             }
+                        } catch {
+                            // Ignore malformed local draft
                         }
-                    } catch {
-                        // Ignore malformed local draft
                     }
+                    hasInitializedDraftRef.current = true;
                 }
 
                 const storedRef = localStorage.getItem('referred_by');
@@ -615,15 +636,25 @@ const Booking: React.FC = () => {
                     setReferralCode(storedRef);
                 }
             } catch (e: any) {
+                if (cancelled) return;
                 console.error("Failed to initialize booking:", e);
-                setInitError(e?.message || 'לא הצלחנו לטעון את נתוני התורים כרגע. נסה לרענן את העמוד.');
+                setInitError(e?.message || 'לא הצלחנו לטעון את נתוני התורים כרגע. נסה שוב.');
+            } finally {
+                if (!cancelled) {
+                    setIsLoadingBootstrap(false);
+                }
             }
         };
         init();
-    }, []);
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bootstrapRetryKey]);
 
-    // Save local unsent draft safely
+    // Save local unsent draft safely (only after initial mount draft check completes)
     useEffect(() => {
+        if (!hasInitializedDraftRef.current) return;
         if (step === BookingStep.CONFIRMATION) return;
         const hasMeaningfulInput =
             selectedServices.length > 0 ||
@@ -655,8 +686,43 @@ const Booking: React.FC = () => {
         setRestoredDraftBanner(false);
     }, []);
 
+    const dismissRestoredDraftBanner = useCallback(() => {
+        setRestoredDraftBanner(false);
+    }, []);
+
+    const clearDraftAndReset = useCallback(() => {
+        try {
+            localStorage.removeItem(BOOKING_DRAFT_KEY);
+        } catch {
+            // Ignore
+        }
+        setRestoredDraftBanner(false);
+        setSelectedServices([]);
+        setSelectedJewelry([]);
+        setSelectedDateKey(null);
+        setSelectedSlot(null);
+        setAppliedCoupon(null);
+        setCouponCode('');
+        setCouponError(null);
+        setDetailsErrors({});
+        setBookingError(null);
+        setFormData({
+            name: profile?.full_name || user?.user_metadata?.full_name || '',
+            email: profile?.email || user?.email || '',
+            phone: profile?.phone || '',
+            notes: '',
+        });
+        setStep(BookingStep.SELECT_SERVICE);
+    }, [profile, user]);
+
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (previousStepRef.current !== step) {
+            previousStepRef.current = step;
+            window.setTimeout(() => {
+                stepHeadingRef.current?.focus({ preventScroll: true });
+            }, 60);
+        }
     }, [step]);
 
     // --- Dynamic Navigation Logic ---
@@ -778,25 +844,27 @@ const Booking: React.FC = () => {
         [workingHours]
     );
 
+    const isOnlineBookingClosed = !isLoadingBootstrap && (isAllStudioClosed || openCalendarDays.length === 0);
+
     useEffect(() => {
         if (step !== BookingStep.SELECT_DATE) return;
+        if (isLoadingBootstrap || isOnlineBookingClosed) return;
         if (!selectedDateKey) {
             if (openCalendarDays.length > 0) {
                 setSelectedDateKey(openCalendarDays[0].dateKey);
-            } else {
-                setSelectedDateKey(todayDateKey);
             }
         }
-    }, [step, selectedDateKey, openCalendarDays, todayDateKey]);
+    }, [step, selectedDateKey, openCalendarDays, isLoadingBootstrap, isOnlineBookingClosed]);
 
-    // Abortable Availability Fetch
+    // Abortable Availability Fetch (skipped when online booking is intentionally closed)
     useEffect(() => {
         setSelectedSlot(null);
         setWaitlistSubmitted(false);
         setWaitlistError(null);
-        if (!selectedDateKey) {
+        if (isLoadingBootstrap || isOnlineBookingClosed || !selectedDateKey) {
             setAvailabilityDetail(null);
             setAvailableSlots([]);
+            setIsLoadingSlots(false);
             return;
         }
 
@@ -816,7 +884,7 @@ const Booking: React.FC = () => {
                     date: selectedDateKey,
                     dayOfWeek: 0,
                     status: 'error',
-                    reasonMessage: err?.message || 'שגיאה בבדיקת השעות הפנויות.',
+                    reasonMessage: err?.message || 'שגיאה זמנית בבדיקת השעות הפנויות. ניתן לנסות שוב.',
                     horizonDays: horizonDaysCount,
                     maxBookableDate: maxBookableDateKey,
                     slots: [],
@@ -827,7 +895,7 @@ const Booking: React.FC = () => {
             });
 
         return () => controller.abort();
-    }, [selectedDateKey, effectiveDurationMinutes, horizonDaysCount, maxBookableDateKey]);
+    }, [selectedDateKey, effectiveDurationMinutes, horizonDaysCount, maxBookableDateKey, isLoadingBootstrap, isOnlineBookingClosed, availabilityRetryKey]);
 
     const toggleService = useCallback((service: Service) => {
         setSelectedServices(prev => {
@@ -1132,7 +1200,11 @@ const Booking: React.FC = () => {
                                                     step === BookingStep.CONSENT ? 'הצהרת בריאות ואישור' : 'אישור הזמנה'
                                     }`}
                             </div>
-                            <h2 className="text-4xl font-serif text-white mb-2">
+                            <h2
+                                ref={stepHeadingRef}
+                                tabIndex={-1}
+                                className="text-4xl font-serif text-white mb-2 focus:outline-none"
+                            >
                                 {step === BookingStep.SELECT_SERVICE && 'בחירת טיפול'}
                                 {step === BookingStep.AI_STYLIST && 'מעצב האוזן האישי (AI)'}
                                 {step === BookingStep.SELECT_DATE && 'תאריך ושעה'}
@@ -1152,22 +1224,41 @@ const Booking: React.FC = () => {
                         </div>
 
                         {initError && (
-                            <div role="alert" className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 text-sm flex items-center gap-3">
-                                <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
-                                <span>{initError}</span>
+                            <div role="alert" className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 text-sm flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                    <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+                                    <span>{initError}</span>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setBootstrapRetryKey(k => k + 1)}
+                                    className="min-h-[44px] text-xs gap-1.5 border-red-400/40 text-red-200 hover:bg-red-500/20"
+                                >
+                                    <RefreshCw className="w-3.5 h-3.5" /> נסה שוב
+                                </Button>
                             </div>
                         )}
 
                         {restoredDraftBanner && step < BookingStep.CONFIRMATION && (
-                            <div className="mb-6 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
-                                <span>שוחזרה טיוטת תור שלא נשלחה מהביקור הקודם. ניתן להמשיך או לנקות.</span>
-                                <button
-                                    type="button"
-                                    onClick={clearDraft}
-                                    className="text-xs font-medium underline hover:text-white"
-                                >
-                                    הסתר הודעה / נקה טיוטה
-                                </button>
+                            <div role="status" className="mb-6 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
+                                <span>שוחזרה טיוטת תור שלא נשלחה מהביקור הקודם. ניתן להמשיך איתה או לנקות ולהתחיל מחדש.</span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={dismissRestoredDraftBanner}
+                                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-amber-100 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                                    >
+                                        הסתר הודעה
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={clearDraftAndReset}
+                                        className="min-h-[36px] px-3 py-1.5 rounded-lg border border-amber-400/40 hover:bg-amber-500/20 text-amber-200 hover:text-white text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                                    >
+                                        נקה טיוטה
+                                    </button>
+                                </div>
                             </div>
                         )}
 
@@ -1499,190 +1590,307 @@ const Booking: React.FC = () => {
 
                             {step === BookingStep.SELECT_DATE && (
                                 <m.div key="step2" initial={{ opacity: 0, transform: "translateX(20px)" }} animate={{ opacity: 1, transform: "translateX(0px)" }} exit={{ opacity: 0, transform: "translateX(-20px)" }} transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }} className="space-y-8">
-                                    <div className="space-y-4">
-                                        <div className="flex flex-wrap items-center justify-between gap-3">
-                                            <div className="flex items-center gap-3">
-                                                <Calendar className="w-5 h-5 text-brand-primary" />
-                                                <span className="text-white font-medium">בחר תאריך</span>
-                                                <span className="text-xs text-slate-400">(עד {horizonDaysCount} ימים קדימה)</span>
-                                            </div>
-                                            <label className="inline-flex items-center gap-2 text-xs text-slate-300 bg-white/5 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-brand-primary/40">
-                                                <span>בחירה מיומן:</span>
-                                                <input
-                                                    type="date"
-                                                    ref={datePickerRef}
-                                                    aria-label="בחר תאריך מדויק מהיומן"
-                                                    className="bg-transparent text-white text-xs outline-none [color-scheme:dark]"
-                                                    min={todayDateKey}
-                                                    max={maxBookableDateKey}
-                                                    value={selectedDateKey || ''}
-                                                    onChange={(e) => {
-                                                        const val = e.target.value;
-                                                        if (val) setSelectedDateKey(val);
-                                                    }}
-                                                />
-                                            </label>
+                                    {isLoadingBootstrap ? (
+                                        /* State 1: Loading schedule settings */
+                                        <div className="flex flex-col items-center justify-center py-14 gap-3 text-slate-400" role="status" aria-label="טוען זמינות תורים...">
+                                            <Loader2 className="w-8 h-8 text-brand-primary animate-spin" />
+                                            <span className="text-sm">טוען את לוח הזמינות של הסטודיו...</span>
                                         </div>
-
-                                        {selectedDateKey && (
-                                            <div className="text-sm text-brand-primary font-medium" aria-live="polite">
-                                                תאריך נבחר: {formatDateKeyLong(selectedDateKey)}
-                                            </div>
-                                        )}
-
-                                        {openCalendarDays.length > 0 ? (
-                                            <div className="flex gap-3 overflow-x-auto pb-4">
-                                                {openCalendarDays.map((dayMeta) => {
-                                                    const isSelected = selectedDateKey === dayMeta.dateKey;
-                                                    const parts = formatDateKeyParts(dayMeta.dateKey);
-                                                    return (
-                                                        <button
-                                                            type="button"
-                                                            key={dayMeta.dateKey}
-                                                            aria-pressed={isSelected}
-                                                            onClick={() => setSelectedDateKey(dayMeta.dateKey)}
-                                                            className={`flex flex-col items-center justify-center min-w-[74px] h-22 py-2 px-2 rounded-xl border transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isSelected ? 'bg-white text-brand-dark border-white scale-105 shadow-lg' : 'bg-white/5 border-white/10 text-slate-300 hover:border-brand-primary/50 hover:text-white'}`}
-                                                        >
-                                                            <span className="text-xs opacity-80">{parts.weekday}</span>
-                                                            <span className="text-xl font-bold font-serif">{parts.dayNum}</span>
-                                                            <span className="text-[10px] opacity-75">{parts.monthShort}</span>
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        ) : (
-                                            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
-                                                כרגע אין ימי קבלה פתוחים בהגדרות הסטודיו. ניתן להירשם לרשימת המתנה או לתאם ישירות בוואטסאפ.
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="space-y-4 min-h-[200px]">
-                                        <h3 className="text-white font-medium flex items-center gap-2">
-                                            <Clock className="w-5 h-5 text-brand-primary" /> בחר שעה{' '}
-                                            <span className="text-xs text-slate-400 mr-2">(זמן נדרש: {effectiveDurationMinutes} דקות)</span>
-                                        </h3>
-
-                                        {!selectedDateKey ? (
-                                            <div className="text-slate-500 text-sm border border-dashed border-white/10 rounded-xl p-8 text-center">
-                                                אנא בחר תאריך כדי לראות שעות פנויות
-                                            </div>
-                                        ) : isLoadingSlots ? (
-                                            <div className="flex justify-center py-10" aria-label="בודק זמינות...">
-                                                <Loader2 className="w-8 h-8 text-brand-primary animate-spin" />
-                                            </div>
-                                        ) : availabilityDetail && availabilityDetail.status === 'open' && hasAnyValidSlot ? (
-                                            <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-3">
-                                                {availableSlots.map((slot, i) => {
-                                                    const valid = isSlotValid(i);
-                                                    return (
-                                                        <button
-                                                            type="button"
-                                                            key={slot.time}
-                                                            disabled={!valid}
-                                                            aria-pressed={selectedSlot === slot.time}
-                                                            onClick={() => setSelectedSlot(selectedSlot === slot.time ? null : slot.time)}
-                                                            className={`min-h-[44px] py-2 px-3 rounded-lg text-sm border flex items-center justify-center transition-[background-color,border-color,color] duration-150 ease-out active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${selectedSlot === slot.time ? 'bg-brand-primary text-brand-dark border-brand-primary font-bold shadow-[0_0_15px_rgba(212,181,133,0.4)]' : valid ? 'bg-white/5 border-white/10 text-white hover:border-brand-primary/50' : 'bg-transparent border-transparent text-slate-600 cursor-not-allowed opacity-40'}`}
-                                                        >
-                                                            {slot.time}
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        ) : (
-                                            <div className="p-6 rounded-2xl bg-brand-surface/70 border border-white/10 space-y-4 text-right">
-                                                <div className="flex items-start gap-3">
-                                                    <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                                                    <div>
-                                                        <p className="font-medium text-white mb-1">
-                                                            {isAllStudioClosed
-                                                                ? 'הסטודיו אינו פתוח להזמנה אונליין כרגע'
-                                                                : 'אין חלונות זמן פנויים בתאריך זה'}
-                                                        </p>
-                                                        <p className="text-sm text-slate-300">
-                                                            {availabilityDetail?.reasonMessage ||
-                                                                'לא נמצאו שעות פנויות לתאריך שבחרת.'}
-                                                        </p>
-                                                    </div>
+                                    ) : isOnlineBookingClosed ? (
+                                        /* State 4: Online booking intentionally closed — single prominent panel, no date/slot pickers */
+                                        <div className="p-6 sm:p-8 rounded-2xl bg-brand-surface/80 border border-amber-500/30 space-y-6 text-right">
+                                            <div className="flex items-start gap-3">
+                                                <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                                                    <Calendar className="w-5 h-5" />
                                                 </div>
+                                                <div>
+                                                    <h3 className="text-xl font-serif text-white mb-1">
+                                                        הזמנת תורים אונליין אינה פתוחה כרגע
+                                                    </h3>
+                                                    <p className="text-sm text-slate-300 leading-relaxed">
+                                                        כרגע אין ימי קבלה פתוחים ביומן האונליין של הסטודיו. ניתן להצטרף לרשימת ההמתנה או לתאם תור ישירות מול יובל בוואטסאפ.
+                                                    </p>
+                                                </div>
+                                            </div>
 
-                                                <div className="flex flex-wrap gap-3">
-                                                    {openCalendarDays.find(d => d.dateKey !== selectedDateKey) && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="secondary"
-                                                            onClick={() => {
-                                                                const nextOpen = openCalendarDays.find(d => d.dateKey !== selectedDateKey);
-                                                                if (nextOpen) setSelectedDateKey(nextOpen.dateKey);
-                                                            }}
-                                                        >
-                                                            עבור ליום פתוח אחר ({formatDateKeyLong(openCalendarDays.find(d => d.dateKey !== selectedDateKey)!.dateKey)})
-                                                        </Button>
+                                            <div className="flex flex-wrap gap-3">
+                                                <a
+                                                    href={buildWhatsAppContactUrl(
+                                                        studioSettings?.studio_details?.phone || DEFAULT_STUDIO_DETAILS.phone,
+                                                        buildWaitlistWhatsAppMessage({
+                                                            serviceNames: selectedServices.map(s => s.name).join(' + '),
+                                                        })
                                                     )}
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        onClick={() => setShowWaitlistForm(prev => !prev)}
-                                                    >
-                                                        {showWaitlistForm ? 'סגור טופס המתנה' : 'הצטרף לרשימת המתנה'}
-                                                    </Button>
-                                                    <a
-                                                        href={buildWhatsAppContactUrl(
-                                                            studioSettings?.studio_details?.phone || DEFAULT_STUDIO_DETAILS.phone,
-                                                            buildWaitlistWhatsAppMessage({
-                                                                serviceNames: selectedServices.map(s => s.name).join(' + '),
-                                                                preferredDate: selectedDateKey ? formatDateKeyLong(selectedDateKey) : undefined,
-                                                            })
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors"
+                                                >
+                                                    <Send className="w-4 h-4" /> תיאום תור בוואטסאפ
+                                                </a>
+                                            </div>
+
+                                            <form onSubmit={handleWaitlistSubmit} className="pt-5 border-t border-white/10 space-y-3">
+                                                <h4 className="text-sm font-medium text-white">הרשמה מהירה לרשימת ההמתנה</h4>
+                                                {waitlistSubmitted ? (
+                                                    <div role="status" className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">
+                                                        פנייתך נשמרה ברשימת ההמתנה של הסטודיו! ניצור איתך קשר כשייפתחו מועדים חדשים.
+                                                    </div>
+                                                ) : (
+                                                    <>
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                            <Input
+                                                                label="שם מלא"
+                                                                value={waitlistName || formData.name}
+                                                                onChange={e => setWaitlistName(e.target.value)}
+                                                            />
+                                                            <Input
+                                                                label="טלפון ליצירת קשר"
+                                                                type="tel"
+                                                                dir="ltr"
+                                                                className="text-right"
+                                                                value={waitlistPhone || formData.phone}
+                                                                onChange={e => setWaitlistPhone(e.target.value)}
+                                                            />
+                                                        </div>
+                                                        <Input
+                                                            label="העדפות ימים ושעות (רשות)"
+                                                            value={waitlistNotes}
+                                                            onChange={e => setWaitlistNotes(e.target.value)}
+                                                        />
+                                                        {waitlistError && (
+                                                            <p role="alert" className="text-xs text-red-400">{waitlistError}</p>
                                                         )}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors"
-                                                    >
-                                                        <Send className="w-4 h-4" /> תיאום תור בוואטסאפ
-                                                    </a>
+                                                        <Button type="submit" isLoading={waitlistSubmitting} className="w-full sm:w-auto min-h-[44px]">
+                                                            שמור פניה ברשימת ההמתנה
+                                                        </Button>
+                                                    </>
+                                                )}
+                                            </form>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <div className="space-y-4">
+                                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                                    <div className="flex items-center gap-3">
+                                                        <Calendar className="w-5 h-5 text-brand-primary" />
+                                                        <span className="text-white font-medium">בחר תאריך</span>
+                                                        <span className="text-xs text-slate-400">(עד {horizonDaysCount} ימים קדימה)</span>
+                                                    </div>
+                                                    <label className="inline-flex items-center gap-2 text-xs text-slate-300 bg-white/5 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-brand-primary/40">
+                                                        <span>בחירה מיומן:</span>
+                                                        <input
+                                                            type="date"
+                                                            ref={datePickerRef}
+                                                            aria-label="בחר תאריך מדויק מהיומן"
+                                                            className="bg-transparent text-white text-xs outline-none [color-scheme:dark]"
+                                                            min={todayDateKey}
+                                                            max={maxBookableDateKey}
+                                                            value={selectedDateKey || ''}
+                                                            onChange={(e) => {
+                                                                const val = e.target.value;
+                                                                if (val) setSelectedDateKey(val);
+                                                            }}
+                                                        />
+                                                    </label>
                                                 </div>
 
-                                                {showWaitlistForm && (
-                                                    <form onSubmit={handleWaitlistSubmit} className="pt-4 border-t border-white/10 space-y-3">
-                                                        {waitlistSubmitted ? (
-                                                            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">
-                                                                פנייתך נשמרה ברשימת ההמתנה של הסטודיו! ניצור איתך קשר כשיתפנה מקום.
+                                                {selectedDateKey && (
+                                                    <div className="text-sm text-brand-primary font-medium" aria-live="polite">
+                                                        תאריך נבחר: {formatDateKeyLong(selectedDateKey)}
+                                                    </div>
+                                                )}
+
+                                                <div className="flex gap-3 overflow-x-auto pb-4">
+                                                    {openCalendarDays.map((dayMeta) => {
+                                                        const isSelected = selectedDateKey === dayMeta.dateKey;
+                                                        const parts = formatDateKeyParts(dayMeta.dateKey);
+                                                        return (
+                                                            <button
+                                                                type="button"
+                                                                key={dayMeta.dateKey}
+                                                                aria-pressed={isSelected}
+                                                                onClick={() => setSelectedDateKey(dayMeta.dateKey)}
+                                                                className={`flex flex-col items-center justify-center min-w-[74px] h-22 py-2 px-2 rounded-xl border transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isSelected ? 'bg-white text-brand-dark border-white scale-105 shadow-lg' : 'bg-white/5 border-white/10 text-slate-300 hover:border-brand-primary/50 hover:text-white'}`}
+                                                            >
+                                                                <span className="text-xs opacity-80">{parts.weekday}</span>
+                                                                <span className="text-xl font-bold font-serif">{parts.dayNum}</span>
+                                                                <span className="text-[10px] opacity-75">{parts.monthShort}</span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-4 min-h-[200px]">
+                                                <h3 className="text-white font-medium flex items-center gap-2">
+                                                    <Clock className="w-5 h-5 text-brand-primary" /> בחר שעה{' '}
+                                                    <span className="text-xs text-slate-400 mr-2">(זמן נדרש: {effectiveDurationMinutes} דקות)</span>
+                                                </h3>
+
+                                                {!selectedDateKey ? (
+                                                    <div className="text-slate-500 text-sm border border-dashed border-white/10 rounded-xl p-8 text-center">
+                                                        אנא בחר תאריך כדי לראות שעות פנויות
+                                                    </div>
+                                                ) : isLoadingSlots ? (
+                                                    /* State 1: Loading slots */
+                                                    <div className="flex flex-col items-center justify-center py-10 gap-2 text-slate-400" role="status" aria-label="בודק שעות פנויות...">
+                                                        <Loader2 className="w-8 h-8 text-brand-primary animate-spin" />
+                                                        <span className="text-xs">בודק שעות פנויות...</span>
+                                                    </div>
+                                                ) : availabilityDetail?.status === 'error' ? (
+                                                    /* State 5: Temporary fetch error with Retry */
+                                                    <div role="alert" className="p-6 rounded-2xl bg-red-500/10 border border-red-500/30 space-y-4 text-right">
+                                                        <div className="flex items-start gap-3">
+                                                            <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                                                            <div>
+                                                                <p className="font-medium text-white mb-1">
+                                                                    שגיאה זמנית בבדיקת השעות הפנויות
+                                                                </p>
+                                                                <p className="text-sm text-red-200">
+                                                                    {availabilityDetail.reasonMessage || 'לא הצלחנו להתחבר ליומן התורים כרגע. נסי שוב בעוד רגע.'}
+                                                                </p>
                                                             </div>
-                                                        ) : (
-                                                            <>
-                                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                                    <Input
-                                                                        label="שם מלא"
-                                                                        value={waitlistName || formData.name}
-                                                                        onChange={e => setWaitlistName(e.target.value)}
-                                                                    />
-                                                                    <Input
-                                                                        label="טלפון ליצירת קשר"
-                                                                        type="tel"
-                                                                        dir="ltr"
-                                                                        className="text-right"
-                                                                        value={waitlistPhone || formData.phone}
-                                                                        onChange={e => setWaitlistPhone(e.target.value)}
-                                                                    />
-                                                                </div>
-                                                                <Input
-                                                                    label="העדפות ימים ושעות (רשות)"
-                                                                    value={waitlistNotes}
-                                                                    onChange={e => setWaitlistNotes(e.target.value)}
-                                                                />
-                                                                {waitlistError && (
-                                                                    <p role="alert" className="text-xs text-red-400">{waitlistError}</p>
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-3">
+                                                            <Button
+                                                                type="button"
+                                                                onClick={() => setAvailabilityRetryKey(k => k + 1)}
+                                                                className="min-h-[44px] gap-2"
+                                                            >
+                                                                <RefreshCw className="w-4 h-4" /> נסה שוב
+                                                            </Button>
+                                                            <a
+                                                                href={buildWhatsAppContactUrl(
+                                                                    studioSettings?.studio_details?.phone || DEFAULT_STUDIO_DETAILS.phone,
+                                                                    buildWaitlistWhatsAppMessage({
+                                                                        serviceNames: selectedServices.map(s => s.name).join(' + '),
+                                                                        preferredDate: selectedDateKey ? formatDateKeyLong(selectedDateKey) : undefined,
+                                                                    })
                                                                 )}
-                                                                <Button type="submit" isLoading={waitlistSubmitting} className="w-full sm:w-auto">
-                                                                    שמור פניה ברשימת ההמתנה
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors"
+                                                            >
+                                                                <Send className="w-4 h-4" /> תיאום תור בוואטסאפ
+                                                            </a>
+                                                        </div>
+                                                    </div>
+                                                ) : availabilityDetail && availabilityDetail.status === 'open' && hasAnyValidSlot ? (
+                                                    /* State 2: Schedule open with available times */
+                                                    <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-3">
+                                                        {availableSlots.map((slot, i) => {
+                                                            const valid = isSlotValid(i);
+                                                            return (
+                                                                <button
+                                                                    type="button"
+                                                                    key={slot.time}
+                                                                    disabled={!valid}
+                                                                    aria-pressed={selectedSlot === slot.time}
+                                                                    onClick={() => setSelectedSlot(selectedSlot === slot.time ? null : slot.time)}
+                                                                    className={`min-h-[44px] py-2 px-3 rounded-lg text-sm border flex items-center justify-center transition-[background-color,border-color,color] duration-150 ease-out active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${selectedSlot === slot.time ? 'bg-brand-primary text-brand-dark border-brand-primary font-bold shadow-[0_0_15px_rgba(212,181,133,0.4)]' : valid ? 'bg-white/5 border-white/10 text-white hover:border-brand-primary/50' : 'bg-transparent border-transparent text-slate-600 cursor-not-allowed opacity-40'}`}
+                                                                >
+                                                                    {slot.time}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ) : (
+                                                    /* State 3: Selected date has no free times */
+                                                    <div className="p-6 rounded-2xl bg-brand-surface/70 border border-white/10 space-y-4 text-right">
+                                                        <div className="flex items-start gap-3">
+                                                            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                                                            <div>
+                                                                <p className="font-medium text-white mb-1">
+                                                                    אין חלונות זמן פנויים בתאריך זה
+                                                                </p>
+                                                                <p className="text-sm text-slate-300">
+                                                                    {availabilityDetail?.reasonMessage ||
+                                                                        'כל השעות בתאריך זה תפוסות או שהיום סגור. מומלץ לבחור תאריך אחר או להצטרף לרשימת ההמתנה.'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="flex flex-wrap gap-3">
+                                                            {openCalendarDays.find(d => d.dateKey !== selectedDateKey) && (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="secondary"
+                                                                    onClick={() => {
+                                                                        const nextOpen = openCalendarDays.find(d => d.dateKey !== selectedDateKey);
+                                                                        if (nextOpen) setSelectedDateKey(nextOpen.dateKey);
+                                                                    }}
+                                                                    className="min-h-[44px]"
+                                                                >
+                                                                    עבור ליום פתוח אחר ({formatDateKeyLong(openCalendarDays.find(d => d.dateKey !== selectedDateKey)!.dateKey)})
                                                                 </Button>
-                                                            </>
+                                                            )}
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                onClick={() => setShowWaitlistForm(prev => !prev)}
+                                                                className="min-h-[44px]"
+                                                            >
+                                                                {showWaitlistForm ? 'סגור טופס המתנה' : 'הצטרף לרשימת המתנה'}
+                                                            </Button>
+                                                            <a
+                                                                href={buildWhatsAppContactUrl(
+                                                                    studioSettings?.studio_details?.phone || DEFAULT_STUDIO_DETAILS.phone,
+                                                                    buildWaitlistWhatsAppMessage({
+                                                                        serviceNames: selectedServices.map(s => s.name).join(' + '),
+                                                                        preferredDate: selectedDateKey ? formatDateKeyLong(selectedDateKey) : undefined,
+                                                                    })
+                                                                )}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors"
+                                                            >
+                                                                <Send className="w-4 h-4" /> תיאום תור בוואטסאפ
+                                                            </a>
+                                                        </div>
+
+                                                        {showWaitlistForm && (
+                                                            <form onSubmit={handleWaitlistSubmit} className="pt-4 border-t border-white/10 space-y-3">
+                                                                {waitlistSubmitted ? (
+                                                                    <div role="status" className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">
+                                                                        פנייתך נשמרה ברשימת ההמתנה של הסטודיו! ניצור איתך קשר כשיתפנה מקום.
+                                                                    </div>
+                                                                ) : (
+                                                                    <>
+                                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                                            <Input
+                                                                                label="שם מלא"
+                                                                                value={waitlistName || formData.name}
+                                                                                onChange={e => setWaitlistName(e.target.value)}
+                                                                            />
+                                                                            <Input
+                                                                                label="טלפון ליצירת קשר"
+                                                                                type="tel"
+                                                                                dir="ltr"
+                                                                                className="text-right"
+                                                                                value={waitlistPhone || formData.phone}
+                                                                                onChange={e => setWaitlistPhone(e.target.value)}
+                                                                            />
+                                                                        </div>
+                                                                        <Input
+                                                                            label="העדפות ימים ושעות (רשות)"
+                                                                            value={waitlistNotes}
+                                                                            onChange={e => setWaitlistNotes(e.target.value)}
+                                                                        />
+                                                                        {waitlistError && (
+                                                                            <p role="alert" className="text-xs text-red-400">{waitlistError}</p>
+                                                                        )}
+                                                                        <Button type="submit" isLoading={waitlistSubmitting} className="w-full sm:w-auto min-h-[44px]">
+                                                                            שמור פניה ברשימת ההמתנה
+                                                                        </Button>
+                                                                    </>
+                                                                )}
+                                                            </form>
                                                         )}
-                                                    </form>
+                                                    </div>
                                                 )}
                                             </div>
-                                        )}
-                                    </div>
+                                        </>
+                                    )}
                                 </m.div>
                             )}
 
@@ -2076,35 +2284,42 @@ const Booking: React.FC = () => {
                     <m.div initial={{ opacity: 0, transform: "translateY(100%)" }} animate={{ opacity: 1, transform: "translateY(0%)" }} exit={{ opacity: 0, transform: "translateY(100%)" }} transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }} className="fixed bottom-0 left-0 right-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-brand-dark/95 backdrop-blur-xl border-t border-white/10 z-50 flex justify-center shadow-[0_-5px_30px_rgba(0,0,0,0.5)]">
                         <div className="container max-w-4xl flex items-center gap-4 w-full">
                             {step > 1 && (
-                                <button type="button" onClick={handlePrevStep} className="min-w-[44px] min-h-[44px] px-4 py-3 rounded-xl text-slate-400 hover:bg-white/5 hover:text-white transition-colors flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">
+                                <button
+                                    type="button"
+                                    onClick={handlePrevStep}
+                                    aria-label="חזרה לשלב הקודם"
+                                    className="min-w-[44px] min-h-[44px] px-4 py-3 rounded-xl text-slate-300 hover:bg-white/5 hover:text-white transition-colors flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                                >
                                     <ArrowRight className="w-5 h-5" />
                                     <span className="hidden sm:inline">חזרה</span>
                                 </button>
                             )}
-                            <Button
-                                type="button"
-                                onClick={() => {
-                                    if (step === BookingStep.SELECT_SERVICE) handleNextStep();
-                                    else if (step === BookingStep.AI_STYLIST) handleNextStep();
-                                    else if (step === BookingStep.SELECT_DATE) handleNextStep();
-                                    else if (step === BookingStep.DETAILS) handleNextStep();
-                                    else if (step === BookingStep.CONSENT) handleBook();
-                                }}
-                                disabled={
-                                    (step === BookingStep.SELECT_SERVICE && selectedServices.length === 0 && selectedJewelry.length === 0) ||
-                                    (step === BookingStep.SELECT_DATE && (!selectedDateKey || !selectedSlot)) ||
-                                    (step === BookingStep.DETAILS && (!formData.name.trim() || !formData.phone.trim())) ||
-                                    (step === BookingStep.CONSENT && (!hasAgreedToTerms || !hasAgreedToHealth || !signatureData || (isUnder16 && (!parentData.name.trim() || !parentData.id.trim() || !parentData.phone.trim())))) ||
-                                    isSubmitting || isAnalyzing
-                                }
-                                isLoading={isSubmitting}
-                                className="flex-1 py-4 text-lg shadow-xl shadow-brand-primary/20"
-                            >
-                                <div className="flex items-center justify-center gap-2">
-                                    {step === BookingStep.CONSENT ? 'אשר וקבע תור' : 'המשך לשלב הבא'}
-                                    {step < BookingStep.CONSENT && <ArrowLeft className="w-5 h-5" />}
-                                </div>
-                            </Button>
+                            {!(step === BookingStep.SELECT_DATE && isOnlineBookingClosed) && (
+                                <Button
+                                    type="button"
+                                    onClick={() => {
+                                        if (step === BookingStep.SELECT_SERVICE) handleNextStep();
+                                        else if (step === BookingStep.AI_STYLIST) handleNextStep();
+                                        else if (step === BookingStep.SELECT_DATE) handleNextStep();
+                                        else if (step === BookingStep.DETAILS) handleNextStep();
+                                        else if (step === BookingStep.CONSENT) handleBook();
+                                    }}
+                                    disabled={
+                                        (step === BookingStep.SELECT_SERVICE && selectedServices.length === 0 && selectedJewelry.length === 0) ||
+                                        (step === BookingStep.SELECT_DATE && (!selectedDateKey || !selectedSlot)) ||
+                                        (step === BookingStep.DETAILS && (!formData.name.trim() || !formData.phone.trim())) ||
+                                        (step === BookingStep.CONSENT && (!hasAgreedToTerms || !hasAgreedToHealth || !signatureData || (isUnder16 && (!parentData.name.trim() || !parentData.id.trim() || !parentData.phone.trim())))) ||
+                                        isSubmitting || isAnalyzing
+                                    }
+                                    isLoading={isSubmitting}
+                                    className="flex-1 py-4 text-lg shadow-xl shadow-brand-primary/20"
+                                >
+                                    <div className="flex items-center justify-center gap-2">
+                                        {step === BookingStep.CONSENT ? 'אשר וקבע תור' : 'המשך לשלב הבא'}
+                                        {step < BookingStep.CONSENT && <ArrowLeft className="w-5 h-5" />}
+                                    </div>
+                                </Button>
+                            )}
                         </div>
                     </m.div>
                 )}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAccessibility } from '../../contexts/AccessibilityContext';
 import { 
@@ -9,11 +9,28 @@ import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export const AccessibilityMenu = () => {
     const [isOpen, setIsOpen] = useState(false);
+    const [anchorMode, setAnchorMode] = useState<'bottom-right' | 'top-left' | null>(null);
     const { settings, updateSetting, resetSettings } = useAccessibility();
     const navigate = useNavigate();
     const location = useLocation();
     const isBookingPage = location.pathname === '/booking';
-    const panelRef = useDialogA11y({ isOpen, onClose: () => setIsOpen(false) });
+
+    const closeMenu = useCallback(() => {
+        setIsOpen(false);
+        setAnchorMode(null);
+    }, []);
+
+    const handleToggleMenu = () => {
+        if (isOpen) {
+            closeMenu();
+            return;
+        }
+        const isOtherDialogOpen = document.documentElement.dataset.dialogOpen === 'true';
+        setAnchorMode(isOtherDialogOpen ? 'top-left' : 'bottom-right');
+        setIsOpen(true);
+    };
+
+    const panelRef = useDialogA11y({ isOpen, onClose: closeMenu });
 
     const handleZoomIn = () => {
         if (settings.fontSize < 1.4) {
@@ -28,14 +45,17 @@ export const AccessibilityMenu = () => {
     };
 
     return (
-        <div className={`fixed right-4 sm:right-6 z-[9999] print:hidden transition-[bottom] duration-200 ease-emil-out ${
-            isBookingPage ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-6' : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:bottom-6'
-        }`}>
+        <div
+            data-a11y-anchored={anchorMode ?? undefined}
+            className={`a11y-menu-anchor fixed right-4 sm:right-6 ${isOpen ? 'z-[125]' : 'z-[120]'} print:hidden transition-[bottom,top] duration-200 ease-emil-out ${
+                isBookingPage ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-6' : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:bottom-6'
+            }`}
+        >
             {/* Main Toggle Button */}
             <button
                 type="button"
-                onClick={() => setIsOpen(!isOpen)}
-                className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-2xl transition-[background-color,border-color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] focus:outline-none focus:ring-4 focus:ring-brand-primary/50 ${
+                onClick={handleToggleMenu}
+                className={`a11y-menu-trigger w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-2xl transition-[background-color,border-color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] focus:outline-none focus:ring-4 focus:ring-brand-primary/50 ${
                     isOpen ? 'bg-brand-surface border border-white/10 text-white' : 'bg-brand-primary text-brand-dark hover:scale-[1.03]'
                 }`}
                 aria-label="תפריט נגישות"
@@ -53,11 +73,15 @@ export const AccessibilityMenu = () => {
                         aria-modal="true"
                         aria-label="תפריט התאמות נגישות"
                         tabIndex={-1}
-                        initial={{ opacity: 0, transform: "scale(0.95) translateY(12px)" }}
+                        initial={{ opacity: 0, transform: anchorMode === 'top-left' ? "scale(0.95) translateY(-12px)" : "scale(0.95) translateY(12px)" }}
                         animate={{ opacity: 1, transform: "scale(1) translateY(0px)" }}
-                        exit={{ opacity: 0, transform: "scale(0.95) translateY(12px)" }}
+                        exit={{ opacity: 0, transform: anchorMode === 'top-left' ? "scale(0.95) translateY(-12px)" : "scale(0.95) translateY(12px)" }}
                         transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-                        className="absolute bottom-16 right-0 w-[min(20rem,calc(100vw-2rem))] bg-brand-surface/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden origin-bottom-right focus:outline-none"
+                        className={`absolute z-[125] bg-brand-surface/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden focus:outline-none ${
+                            anchorMode === 'top-left'
+                                ? 'top-12 left-0 w-[min(20rem,calc(100vw-1.5rem))] origin-top-left'
+                                : 'bottom-16 right-0 w-[min(20rem,calc(100vw-2rem))] origin-bottom-right'
+                        }`}
                     >
                         {/* Header */}
                         <div className="flex items-center justify-between p-4 border-b border-white/10 bg-brand-dark/50">
@@ -67,7 +91,7 @@ export const AccessibilityMenu = () => {
                             </h2>
                             <button
                                 type="button"
-                                onClick={() => setIsOpen(false)}
+                                onClick={closeMenu}
                                 className="p-2 hover:bg-white/10 text-slate-400 hover:text-white rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                 aria-label="סגור תפריט נגישות"
                             >
@@ -83,6 +107,7 @@ export const AccessibilityMenu = () => {
                                 <span className="text-sm font-medium text-slate-300 mb-2 block">גודל טקסט: {Math.round(settings.fontSize * 100)}%</span>
                                 <div className="flex gap-2">
                                     <button
+                                        type="button"
                                         onClick={handleZoomIn}
                                         className="flex-1 flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white p-2 rounded-lg transition-colors"
                                         disabled={settings.fontSize >= 1.4}
@@ -92,6 +117,7 @@ export const AccessibilityMenu = () => {
                                         <span>הגדל</span>
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={() => updateSetting('fontSize', 1)}
                                         className="w-10 flex items-center justify-center bg-white/5 hover:bg-white/10 text-white rounded-lg transition-colors border border-white/10"
                                         aria-label="אפס גודל טקסט"
@@ -99,6 +125,7 @@ export const AccessibilityMenu = () => {
                                         100%
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={handleZoomOut}
                                         className="flex-1 flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white p-2 rounded-lg transition-colors"
                                         disabled={settings.fontSize <= 1}
@@ -152,9 +179,10 @@ export const AccessibilityMenu = () => {
                             {/* Options */}
                             <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
                                 <button
+                                    type="button"
                                     onClick={() => {
                                         resetSettings();
-                                        setIsOpen(false);
+                                        closeMenu();
                                     }}
                                     className="w-full flex items-center justify-center gap-2 py-2.5 text-slate-400 hover:text-white hover:bg-white/5 rounded-xl transition-colors font-medium text-sm"
                                 >
@@ -162,9 +190,10 @@ export const AccessibilityMenu = () => {
                                     איפוס כל ההגדרות
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={() => {
                                         navigate('/accessibility-statement');
-                                        setIsOpen(false);
+                                        closeMenu();
                                     }}
                                     className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20 rounded-xl transition-colors font-medium text-sm border border-brand-primary/20"
                                 >

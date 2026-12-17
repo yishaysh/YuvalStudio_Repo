@@ -252,13 +252,25 @@ try {
   await clickButtonByText(page, 'הליקס');
   await waitForText(page, '₪90');
 
-  // Advance through AI Stylist skip -> Closed calendar waitlist
+  // Advance through AI Stylist skip -> Closed calendar waitlist (waitlist form is directly visible, no date picker or disabled Next)
   await clickButtonByText(page, 'המשך לשלב הבא');
   await waitForText(page, 'דלג על השלב');
   await clickButtonByText(page, 'דלג על השלב');
-  await waitForText(page, 'כרגע אין ימי קבלה פתוחים בהגדרות הסטודיו');
+  await waitForText(page, 'הזמנת תורים אונליין אינה פתוחה כרגע');
 
-  await clickButtonByText(page, 'הצטרף לרשימת המתנה');
+  const closedChecks = await page.evaluate(() => {
+    const text = document.body.innerText;
+    const hasNextBtn = Array.from(document.querySelectorAll('button')).some((b) =>
+      (b.textContent || '').includes('המשך לשלב הבא')
+    );
+    const hasBackAria = Boolean(document.querySelector('button[aria-label="חזרה לשלב הקודם"]'));
+    const hasRestoredBanner = text.includes('שוחזרה טיוטת הזמנה');
+    return { hasNextBtn, hasBackAria, hasRestoredBanner };
+  });
+  assert.equal(closedChecks.hasNextBtn, false, 'Closed booking state must suppress irrelevant Next button');
+  assert.equal(closedChecks.hasBackAria, true, 'Back button must have accessible aria-label');
+  assert.equal(closedChecks.hasRestoredBanner, false, 'Restored-draft banner must not appear during fresh session progression');
+
   await page.evaluate(() => {
     const inputs = Array.from(document.querySelectorAll('form input'));
     const setVal = (input, val) => {
@@ -462,8 +474,10 @@ try {
   });
 
   await clickButtonByText(page, 'צפייה בסל הקניות');
-  await waitForText(page, 'חינם (הזמנה מעל המינימום)');
   await waitForText(page, '₪310');
+  const drawerText = await page.evaluate(() => document.body.innerText);
+  assert.ok(drawerText.includes('חינם'), 'Cart drawer at ₪310 must show free shipping');
+  assert.ok(!drawerText.includes('מעל ₪250') && !drawerText.includes('מעל המינימום'), 'Cart drawer must use "₪250 ומעלה" copy');
 
   // Fill checkout details & test P1-B DB insert failure -> honest error, zero persisted order
   await setFixture(baseUrl, { failOrderInsert: true });
@@ -565,8 +579,101 @@ try {
     await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 5000 });
   }
 
+  // -----------------------------------------------------------------------
+  // 6. P0 Hero Logo, Stop Animations, Reduced Motion, Home CTA Semantics & 320px
+  // -----------------------------------------------------------------------
+  await page.setViewport({ width: 320, height: 568 });
+  await page.goto(`${baseUrl}/#/`, { waitUntil: 'networkidle2' });
+  await dismissCookieBannerIfPresent(page);
+  await page.waitForSelector('[data-hero-logo="true"]', { timeout: 5000 });
+
+  const heroChecks = await page.evaluate(() => {
+    const nav = document.querySelector('nav');
+    const logo = document.querySelector('[data-hero-logo="true"]');
+    const navRect = nav ? nav.getBoundingClientRect() : null;
+    const logoRect = logo ? logo.getBoundingClientRect() : null;
+    const nestedButtonsInLinks = document.querySelectorAll('a button').length;
+    const overflow = document.documentElement.scrollWidth - window.innerWidth;
+    const footerText = document.querySelector('footer')?.innerText || '';
+    return {
+      navBottom: navRect ? navRect.bottom : 0,
+      logoTop: logoRect ? logoRect.top : -1,
+      nestedButtonsInLinks,
+      overflow,
+      hasVersion: footerText.includes('2026.12.17-qa2'),
+    };
+  });
+  assert.ok(heroChecks.logoTop >= heroChecks.navBottom, `Hero logo clipped under navbar at 320px: logoTop=${heroChecks.logoTop}, navBottom=${heroChecks.navBottom}`);
+  assert.equal(heroChecks.nestedButtonsInLinks, 0, 'Home CTAs must not nest <button> inside <a>');
+  assert.ok(heroChecks.overflow <= 1, `320px horizontal overflow: ${heroChecks.overflow}px`);
+  assert.ok(heroChecks.hasVersion, 'Footer must display current release version 2026.12.17-qa2');
+
+  // Test prefers-reduced-motion: reduce -> immediate static logo
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.goto('about:blank');
+  await page.goto(`${baseUrl}/#/`, { waitUntil: 'networkidle2' });
+  const reducedState = await page.evaluate(() =>
+    document.querySelector('[data-hero-logo="true"]')?.getAttribute('data-logo-state')
+  );
+  assert.equal(reducedState, 'static', 'Hero logo must render immediately in static state under prefers-reduced-motion');
+  await page.emulateMediaFeatures([]);
+
+  // Test site-level Stop Animations toggle settles hero logo immediately
+  await page.goto('about:blank');
+  await page.goto(`${baseUrl}/#/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('button[aria-label="תפריט נגישות"]', { timeout: 5000 });
+  await page.click('button[aria-label="תפריט נגישות"]');
+  await clickButtonByText(page, 'עצירת אנימציות');
+  const stoppedState = await page.evaluate(() =>
+    document.querySelector('[data-hero-logo="true"]')?.getAttribute('data-logo-state')
+  );
+  assert.equal(stoppedState, 'static', 'Site Stop Animations toggle must settle hero logo to static immediately');
+  await clickButtonByText(page, 'עצירת אנימציות');
+  await page.keyboard.press('Escape');
+
+  // Test Gallery Lightbox overlay & inspiration-only state at 390x844
+  await page.setViewport({ width: 390, height: 844 });
+  await page.goto(`${baseUrl}/#/jewelry`, { waitUntil: 'networkidle2' });
+  await dismissCookieBannerIfPresent(page);
+  await page.waitForSelector('img', { timeout: 5000 });
+  // Open second gallery item (gal-untagged -> inspiration-only)
+  const openedUntagged = await page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll('button')).filter((b) => b.querySelector('img'));
+    if (cards[1]) {
+      cards[1].click();
+      return true;
+    }
+    return false;
+  });
+  assert.ok(openedUntagged, 'Should open untagged gallery item lightbox');
+  await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
+  const lightboxChecks = await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]');
+    const text = dialog ? dialog.innerText : '';
+    const dialogOpenAttr = document.documentElement.dataset.dialogOpen;
+    const a11yBtn = document.querySelector('button[aria-label="תפריט נגישות"]');
+    const a11yRect = a11yBtn ? a11yBtn.getBoundingClientRect() : null;
+    return {
+      dialogOpenAttr,
+      hasInspirationOnly: text.includes('להשראה בלבד'),
+      hasMadeUpPrice: text.includes('₪'),
+      a11yTop: a11yRect ? a11yRect.top : 999,
+    };
+  });
+  assert.equal(lightboxChecks.dialogOpenAttr, 'true', 'Open lightbox must set data-dialog-open="true"');
+  assert.equal(lightboxChecks.hasInspirationOnly, true, 'Untagged gallery item must show inspiration-only state');
+  assert.equal(lightboxChecks.hasMadeUpPrice, false, 'Inspiration-only lightbox must not show a made-up ₪ price');
+  assert.ok(lightboxChecks.a11yTop < 200, `Accessibility trigger should dock near top-left while dialog open, got top=${lightboxChecks.a11yTop}`);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 5000 });
+
+  // Verify cart copy says "₪250 ומעלה" and never "מעל ₪250"
+  const jewelryPageText = await page.evaluate(() => document.body.innerText);
+  assert.ok(!jewelryPageText.includes('מעל ₪250'), 'Copy must not say "מעל ₪250"');
+  console.log('✓ P0 Hero Logo (320px/reduced-motion/Stop Animations), Home CTA semantics, Lightbox overlay & inspiration-only, and ₪250 copy verified');
+
   assert.equal(pageErrors.length, 0, `Unexpected browser pageerrors: ${pageErrors.join(' | ')}`);
-  console.log(`✅ All Puppeteer E2E checks passed across Desktop 1280x800, Mobile 390x844, and Mobile 360x800! Screenshots saved in: ${screenshotDir}`);
+  console.log(`✅ All Puppeteer E2E checks passed across Desktop 1280x800, Mobile 390x844, Mobile 360x800, and Mobile 320x568! Screenshots saved in: ${screenshotDir}`);
 } finally {
   if (browser) await browser.close().catch(() => {});
   if (staging?.child) staging.child.kill();

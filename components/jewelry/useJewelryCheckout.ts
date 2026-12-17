@@ -224,6 +224,10 @@ export function useJewelryCheckout({
       })),
     });
 
+    if (!saved || !saved.order_number) {
+      throw new Error('לא התקבל מספר פניה מאומת מהשרת. הפרטים נשמרו כטיוטה — נסו שוב.');
+    }
+
     clearSavedDraft();
     setConfirmedOrder(saved);
     onOrderPersisted?.(saved);

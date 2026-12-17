@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
-import { Sparkles, X, Heart, RefreshCw, LogOut, AlertCircle } from 'lucide-react';
+import { Sparkles, X, Heart, RefreshCw, LogOut, AlertCircle, Calendar, ShoppingBag } from 'lucide-react';
 import { api } from '../services/mockApi';
 import { useNavigate } from 'react-router-dom';
 import { Money } from '../components/Money';
@@ -94,72 +94,101 @@ const StyleMatcher: React.FC = () => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [likedItems, setLikedItems] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [isFeatureDisabled, setIsFeatureDisabled] = useState(false);
     const [isFinished, setIsFinished] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [retryKey, setRetryKey] = useState(0);
     const [exitDirection, setExitDirection] = useState<'left' | 'right'>('right');
+    const isAdvancingRef = useRef(false);
     const navigate = useNavigate();
 
     useEffect(() => {
+        let cancelled = false;
         const loadCards = async () => {
+            setLoading(true);
+            setError(null);
+            setIsFeatureDisabled(false);
             try {
-                const fetchedServices = await api.getServices();
-                const shuffled = fetchedServices.sort(() => 0.5 - Math.random());
+                const bootstrap = await api.getBootstrap();
+                if (cancelled) return;
+
+                if (bootstrap.settings?.enable_style_matcher === false) {
+                    setIsFeatureDisabled(true);
+                    setCards([]);
+                    return;
+                }
+
+                const activeServices = (bootstrap.services || []).filter((s: any) => s && s.is_active !== false);
+                const shuffled = [...activeServices].sort(() => 0.5 - Math.random());
                 const selectedCards = shuffled.slice(0, 10);
 
-                // Preload ALL images to guarantee no flickering when swiping or loading!
+                // Preload images to reduce flicker during card transitions
                 await Promise.all(
                     selectedCards.map(card => {
+                        if (!card.image_url) return Promise.resolve();
                         return new Promise((resolve) => {
                             const img = new Image();
                             img.src = card.image_url;
                             img.onload = resolve;
-                            img.onerror = resolve; // Resolve anyway to not block
+                            img.onerror = resolve;
                         });
                     })
                 );
 
+                if (cancelled) return;
                 setCards(selectedCards);
+                setCurrentIndex(0);
+                setLikedItems([]);
+                setIsFinished(false);
             } catch (err) {
+                if (cancelled) return;
                 console.error("Error loading style cards", err);
-                setError('אופס! נראה שיש כרגע עומס על המערכת או בעיית תקשורת קלה. נסו שוב בעוד מספר רגעים.');
+                setError('לא הצלחנו לטעון את סגנונות הפירסינג כרגע עקב בעיית תקשורת זמנית. ניתן לנסות שוב או לעבור ישירות לגלריה.');
             } finally {
-                setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
         };
         loadCards();
-    }, []);
+        return () => {
+            cancelled = true;
+        };
+    }, [retryKey]);
 
-    const handleSwipe = (direction: 'left' | 'right') => {
-        if (currentIndex >= cards.length) return;
+    const handleSwipe = useCallback((direction: 'left' | 'right') => {
+        if (isAdvancingRef.current || currentIndex >= cards.length) return;
 
+        isAdvancingRef.current = true;
         setExitDirection(direction);
         const currentCard = cards[currentIndex];
 
-        if (direction === 'right') {
-            setLikedItems(prev => [...prev, currentCard]);
+        if (direction === 'right' && currentCard) {
+            setLikedItems(prev => (prev.some(item => item.id === currentCard.id) ? prev : [...prev, currentCard]));
         }
 
-        // Advance slightly after exit animation starts
-        setTimeout(() => {
+        window.setTimeout(() => {
             if (currentIndex + 1 >= cards.length) {
                 setIsFinished(true);
             } else {
                 setCurrentIndex(prev => prev + 1);
             }
+            isAdvancingRef.current = false;
         }, 150);
-    };
+    }, [cards, currentIndex]);
 
     useEffect(() => {
-        if (loading || error || isFinished) return;
+        if (loading || error || isFeatureDisabled || isFinished || cards.length === 0) return;
         const handleKey = (e: KeyboardEvent) => {
             if (e.key === 'ArrowRight') handleSwipe('right');
             if (e.key === 'ArrowLeft') handleSwipe('left');
         };
         window.addEventListener('keydown', handleKey);
         return () => window.removeEventListener('keydown', handleKey);
-    });
+    }, [loading, error, isFeatureDisabled, isFinished, cards.length, handleSwipe]);
 
     const resetMatcher = () => {
+        isAdvancingRef.current = false;
         setIsFinished(false);
         setCurrentIndex(0);
         setLikedItems([]);
@@ -171,31 +200,33 @@ const StyleMatcher: React.FC = () => {
 
     if (error) {
         return (
-            <div className="min-h-screen flex items-center justify-center px-6 bg-brand-dark" dir="rtl">
+            <div className="min-h-screen flex items-center justify-center px-6 bg-brand-dark pt-24 pb-12" dir="rtl">
                 <m.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
+                    role="alert"
                     className="w-full max-w-md bg-white/5 border border-red-500/20 rounded-3xl p-8 backdrop-blur-xl text-center shadow-2xl"
                 >
                     <div className="w-20 h-20 bg-red-500/10 text-red-400 rounded-full flex items-center justify-center mx-auto mb-6 relative">
-                        <div className="absolute inset-0 border-2 border-red-500/20 rounded-full animate-ping opacity-20"></div>
                         <AlertCircle className="w-10 h-10" />
                     </div>
-                    <h2 className="text-2xl font-serif text-white mb-3">משהו השתבש...</h2>
+                    <h1 className="text-2xl font-serif text-white mb-3">לא הצלחנו לטעון את מתאים הסגנון</h1>
                     <p className="text-slate-400 mb-8 leading-relaxed text-sm">
                         {error}
                     </p>
                     <button
-                        onClick={() => window.location.reload()}
-                        className="flex items-center justify-center gap-2 w-full py-4 rounded-xl bg-brand-primary text-brand-dark font-bold text-lg hover:bg-white transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] shadow-lg hover:shadow-xl hover:-translate-y-0.5"
+                        type="button"
+                        onClick={() => setRetryKey(k => k + 1)}
+                        className="min-h-[44px] flex items-center justify-center gap-2 w-full py-3.5 rounded-xl bg-brand-primary text-brand-dark font-bold text-base hover:bg-white transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] shadow-lg"
                     >
-                        <RefreshCw className="w-5 h-5" /> נסו לרענן
+                        <RefreshCw className="w-5 h-5" /> נסה שוב
                     </button>
                     <button
-                        onClick={() => navigate('/')}
-                        className="mt-4 flex items-center justify-center w-full py-4 rounded-xl border border-white/10 text-slate-300 font-medium hover:bg-white/5 transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97]"
+                        type="button"
+                        onClick={() => navigate('/jewelry')}
+                        className="mt-3 min-h-[44px] flex items-center justify-center gap-2 w-full py-3.5 rounded-xl border border-white/10 text-slate-200 font-medium hover:bg-white/5 transition-colors"
                     >
-                        חזרה לדף הבית
+                        <ShoppingBag className="w-4 h-4 text-brand-primary" /> מעבר לגלריית ההשראה והמלאי
                     </button>
                 </m.div>
             </div>
@@ -204,57 +235,118 @@ const StyleMatcher: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex items-center justify-center">
+            <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-brand-dark text-slate-400" role="status" aria-label="טוען סגנונות...">
                 <div className="w-8 h-8 border-2 border-brand-primary border-t-transparent animate-spin rounded-full"></div>
+                <span className="text-sm">טוען סגנונות פירסינג...</span>
+            </div>
+        );
+    }
+
+    if (isFeatureDisabled || cards.length === 0) {
+        return (
+            <div className="min-h-screen flex items-center justify-center px-6 bg-brand-dark pt-24 pb-12" dir="rtl">
+                <m.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="w-full max-w-md bg-white/5 border border-white/10 rounded-3xl p-8 backdrop-blur-xl text-center shadow-2xl space-y-5"
+                >
+                    <div className="w-16 h-16 bg-brand-primary/15 text-brand-primary rounded-full flex items-center justify-center mx-auto border border-brand-primary/30">
+                        <Sparkles className="w-8 h-8" />
+                    </div>
+                    <h1 className="text-2xl font-serif text-white">
+                        {isFeatureDisabled ? 'מתאים הסגנון אינו זמין כרגע' : 'אין סגנונות זמינים להצגה כרגע'}
+                    </h1>
+                    <p className="text-slate-400 text-sm leading-relaxed">
+                        {isFeatureDisabled
+                            ? 'כלי בחירת הסגנון מושבת כרגע בהגדרות הסטודיו. בינתיים ניתן לעיין בגלריית ההשראה או לקבוע תור ישירות.'
+                            : 'לא נמצאו שירותים פעילים להצגה בכלי זה כרגע. ניתן לעיין בגלריה או לקבוע תור ישירות.'}
+                    </p>
+                    <div className="flex flex-col gap-3 pt-2">
+                        <button
+                            type="button"
+                            onClick={() => navigate('/jewelry')}
+                            className="min-h-[44px] flex items-center justify-center gap-2 w-full py-3.5 rounded-xl bg-brand-primary text-brand-dark font-bold text-sm hover:bg-white transition-colors"
+                        >
+                            <ShoppingBag className="w-4 h-4" /> לגלריית ההשראה והמלאי
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/booking')}
+                            className="min-h-[44px] flex items-center justify-center gap-2 w-full py-3.5 rounded-xl border border-white/10 text-slate-200 text-sm font-medium hover:bg-white/5 transition-colors"
+                        >
+                            <Calendar className="w-4 h-4 text-brand-primary" /> לקביעת תור בסטודיו
+                        </button>
+                    </div>
+                </m.div>
             </div>
         );
     }
 
     if (isFinished) {
         return (
-            <div className="min-h-screen pt-24 pb-12 px-6 flex flex-col items-center" dir="rtl">
+            <div className="min-h-screen pt-24 pb-12 px-6 flex flex-col items-center bg-brand-dark" dir="rtl">
                 <m.div
-                    initial={{ opacity: 0, scale: 0.9 }}
+                    initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     className="w-full max-w-md bg-white/5 border border-white/10 rounded-2xl p-8 backdrop-blur-xl text-center"
                 >
                     <div className="w-16 h-16 bg-brand-primary/20 text-brand-primary rounded-full flex items-center justify-center mx-auto mb-6">
                         <Sparkles className="w-8 h-8" />
                     </div>
-                    <h2 className="text-2xl font-serif text-white mb-4">הסטייל שלך נחשף!</h2>
+                    <h2 className="text-2xl font-serif text-white mb-4">הבחירות שלך מוכנות!</h2>
 
                     {likedItems.length > 0 ? (
                         <>
-                            <p className="text-slate-400 mb-6">
-                                בחרת {pluralizeHebrew(likedItems.length, 'עיצוב אחד', `${likedItems.length} עיצובים`)} שאהבת. הסטייל שלך משדר אלגנטיות, יוקרה וביטוי אישי חזק.
+                            <p className="text-slate-400 mb-6 text-sm leading-relaxed">
+                                בחרת {pluralizeHebrew(likedItems.length, 'סגנון אחד', `${likedItems.length} סגנונות`)} שאהבת. ניתן להמשיך ישירות לקביעת תור עם הבחירות שלך או להתחיל סיבוב חדש.
                             </p>
 
-                            <div className="grid grid-cols-3 gap-2 mb-8">
-                                {likedItems.slice(0, 3).map((item, idx) => (
-                                    <div key={idx} className="aspect-square rounded-lg overflow-hidden border border-white/10 relative">
-                                        <img src={item.image_url} alt="Style Match" className="w-full h-full object-cover" />
+                            <div className="grid grid-cols-3 gap-2 mb-6">
+                                {likedItems.slice(0, 6).map((item, idx) => (
+                                    <div key={item.id || idx} className="aspect-square rounded-lg overflow-hidden border border-white/10 relative">
+                                        <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
                                     </div>
                                 ))}
                             </div>
 
-                            <button
-                                onClick={() => navigate('/booking', { state: { preSelectedServices: likedItems } })}
-                                className="block w-full py-4 rounded-xl bg-brand-primary text-brand-dark font-medium hover:bg-white transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] shadow-lg"
-                            >
-                                קבע תור עכשיו
-                            </button>
+                            <div className="space-y-3">
+                                <button
+                                    type="button"
+                                    onClick={() => navigate('/booking', { state: { preSelectedServices: likedItems, skipAi: true } })}
+                                    className="min-h-[44px] block w-full py-3.5 rounded-xl bg-brand-primary text-brand-dark font-bold hover:bg-white transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97] shadow-lg"
+                                >
+                                    המשך לקביעת תור ({pluralizeHebrew(likedItems.length, 'סגנון אחד', `${likedItems.length} סגנונות`)})
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={resetMatcher}
+                                    className="min-h-[44px] flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-white/10 text-slate-300 text-sm hover:bg-white/5 transition-colors"
+                                >
+                                    <RefreshCw className="w-4 h-4" /> התחל מחדש
+                                </button>
+                            </div>
                         </>
                     ) : (
                         <>
-                            <p className="text-slate-400 mb-8">
-                                נראה שאתה די בררן... או שאתה מחפש משהו מאוד מסוים. נשמח לייעץ לך בסטודיו!
+                            <p className="text-slate-400 mb-8 text-sm leading-relaxed">
+                                לא נבחרו סגנונות בסיבוב הזה. ניתן לנסות שוב או לקבוע תור להתייעצות אישית בסטודיו.
                             </p>
-                            <button
-                                onClick={resetMatcher}
-                                className="flex items-center justify-center gap-2 w-full py-4 rounded-xl border border-brand-primary text-brand-primary font-medium hover:bg-brand-primary/10 transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97]"
-                            >
-                                <RefreshCw className="w-5 h-5" /> נסה שוב
-                            </button>
+                            <div className="space-y-3">
+                                <button
+                                    type="button"
+                                    onClick={resetMatcher}
+                                    className="min-h-[44px] flex items-center justify-center gap-2 w-full py-3.5 rounded-xl border border-brand-primary text-brand-primary font-medium hover:bg-brand-primary/10 transition-[background-color,border-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.97]"
+                                >
+                                    <RefreshCw className="w-5 h-5" /> נסה שוב
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => navigate('/booking', { state: { skipAi: true } })}
+                                    className="min-h-[44px] flex items-center justify-center gap-2 w-full py-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-sm font-medium transition-colors"
+                                >
+                                    <Calendar className="w-4 h-4 text-brand-primary" /> לקביעת תור בסטודיו
+                                </button>
+                            </div>
                         </>
                     )}
                 </m.div>
@@ -262,27 +354,56 @@ const StyleMatcher: React.FC = () => {
         );
     }
 
+    const progressPercent = Math.round(((currentIndex + 1) / cards.length) * 100);
+
     return (
-        <div className="min-h-screen flex flex-col items-center bg-brand-dark font-sans overflow-hidden fixed inset-0 touch-none pt-24 pb-12" style={{ touchAction: 'none' }}>
-            <div className="w-full max-w-sm mb-4 text-center px-6" dir="rtl">
-                <h1 className="text-3xl font-serif text-white flex items-center justify-center gap-3">
-                    <Sparkles className="text-brand-primary w-6 h-6" />
-                    Style Matcher
-                </h1>
-                <p className="text-slate-400 mt-2 text-sm leading-relaxed">
-                    החלק ימינה אם אהבת, שמאלה אם פחות.<br />נגלה יחד את הסטייל המדויק שלך!
-                </p>
+        <div className="min-h-[100dvh] flex flex-col items-center bg-brand-dark font-sans pt-24 pb-12 px-4 overflow-y-auto">
+            <div className="w-full max-w-sm mb-3 flex items-center justify-between gap-3" dir="rtl">
+                <div className="text-right">
+                    <h1 className="text-2xl sm:text-3xl font-serif text-white flex items-center gap-2">
+                        <Sparkles className="text-brand-primary w-6 h-6 shrink-0" />
+                        מתאים הסגנון
+                    </h1>
+                    <p className="text-slate-400 mt-1 text-xs sm:text-sm leading-relaxed">
+                        סמנו אהבתי או דלג (בהחלקה או בכפתורים למטה) לבחירת סגנונות לקראת התור.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={endMatcherEarly}
+                    className="min-h-[44px] shrink-0 text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 px-3.5 py-2 rounded-full transition-colors flex items-center gap-1.5 text-xs border border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                >
+                    <span>סיום</span>
+                    <LogOut className="w-4 h-4" />
+                </button>
             </div>
 
-            <button
-                onClick={endMatcherEarly}
-                className="absolute top-24 left-6 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full transition-colors flex items-center gap-2 text-sm z-50 border border-white/10"
-                dir="rtl"
-            >
-                סיום <LogOut className="w-4 h-4 mr-1" />
-            </button>
+            {/* Visible Progress Indicator */}
+            <div className="w-full max-w-sm mb-4 space-y-1.5" dir="rtl">
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span>כרטיס {currentIndex + 1} מתוך {cards.length}</span>
+                    {likedItems.length > 0 && (
+                        <span className="text-brand-primary font-medium">
+                            נבחרו: {likedItems.length}
+                        </span>
+                    )}
+                </div>
+                <div
+                    role="progressbar"
+                    aria-valuenow={currentIndex + 1}
+                    aria-valuemin={1}
+                    aria-valuemax={cards.length}
+                    aria-label={`התקדמות בבחירת סגנון: ${currentIndex + 1} מתוך ${cards.length}`}
+                    className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden"
+                >
+                    <div
+                        className="h-full bg-brand-primary transition-[width] duration-200 ease-out rounded-full"
+                        style={{ width: `${progressPercent}%` }}
+                    />
+                </div>
+            </div>
 
-            <div className="relative w-[90%] max-w-sm aspect-[3/4] sm:aspect-[4/5] perspective-1000 mt-4" dir="ltr">
+            <div className="relative w-full max-w-sm aspect-[3/4] sm:aspect-[4/5] perspective-1000 mt-1" dir="ltr">
                 <AnimatePresence>
                     {cards.map((card, index) => {
                         if (index < currentIndex || index > currentIndex + 2) return null;
@@ -303,28 +424,26 @@ const StyleMatcher: React.FC = () => {
                 </AnimatePresence>
             </div>
 
-            {/* Wrap buttons in LTR to maintain visual sync when dragging L/R */}
-            <div className="flex flex-row-reverse gap-8 mt-10 w-full max-w-sm justify-center px-6" dir="ltr">
+            {/* Explicit Non-Swipe Controls (Accessible & >=44x44px) */}
+            <div className="flex flex-row-reverse gap-8 mt-6 w-full max-w-sm justify-center px-4" dir="ltr">
                 <button
                     type="button"
-                    aria-label="דלג שמאלה - פחות מתאים"
+                    aria-label="דלג - פחות מתאים"
                     onClick={() => handleSwipe('left')}
-                    className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center text-red-400 hover:bg-red-400/20 hover:text-red-300 transition-[transform,background-color] duration-[160ms] ease-emil-out hover:scale-105 active:scale-[0.95] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                    className="min-w-[64px] min-h-[64px] px-4 py-2 bg-white/5 border border-white/10 rounded-full flex flex-col items-center justify-center text-red-400 hover:bg-red-400/20 hover:text-red-300 transition-[transform,background-color] duration-[160ms] ease-emil-out hover:scale-105 active:scale-[0.95] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                 >
-                    <X className="w-8 h-8" />
+                    <X className="w-6 h-6" />
+                    <span className="text-[11px] font-medium mt-0.5">דלג</span>
                 </button>
                 <button
                     type="button"
-                    aria-label="אהבתי - החלק ימינה והוסף להעדפות"
+                    aria-label="אהבתי - הוסף לבחירות שלי"
                     onClick={() => handleSwipe('right')}
-                    className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center text-brand-primary hover:bg-brand-primary/30 transition-[transform,background-color] duration-[160ms] ease-emil-out hover:scale-105 active:scale-[0.95] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                    className="min-w-[64px] min-h-[64px] px-4 py-2 bg-brand-primary/15 border border-brand-primary/30 rounded-full flex flex-col items-center justify-center text-brand-primary hover:bg-brand-primary/30 transition-[transform,background-color] duration-[160ms] ease-emil-out hover:scale-105 active:scale-[0.95] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                 >
-                    <Heart className="w-7 h-7 fill-current" />
+                    <Heart className="w-6 h-6 fill-current" />
+                    <span className="text-[11px] font-medium mt-0.5">אהבתי</span>
                 </button>
-            </div>
-
-            <div className="mt-8 text-slate-500 text-sm font-mono tracking-wider font-semibold">
-                {currentIndex + 1} / {cards.length}
             </div>
         </div>
     );

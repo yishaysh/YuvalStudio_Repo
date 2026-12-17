@@ -247,9 +247,9 @@ export const QuickBuyModal: React.FC = () => {
                       </div>
                       <span className="text-[11px] text-slate-300">
                         {pricing.qualifiesForFreeShipping ? (
-                          <span className="text-emerald-400 font-medium">חינם (מעל <Money amount={shippingPolicy.freeShippingThresholdShekels} />)</span>
+                          <span className="text-emerald-400 font-medium">חינם (<Money amount={shippingPolicy.freeShippingThresholdShekels} /> ומעלה)</span>
                         ) : (
-                          <>+<Money amount={shippingPolicy.deliveryFeeShekels} /> • חינם מ-<Money amount={shippingPolicy.freeShippingThresholdShekels} /></>
+                          <>+<Money amount={shippingPolicy.deliveryFeeShekels} /> • חינם ב-<Money amount={shippingPolicy.freeShippingThresholdShekels} /> ומעלה</>
                         )}
                       </span>
                     </button>
@@ -358,7 +358,7 @@ export const QuickBuyModal: React.FC = () => {
                       {pricing.shippingFeeShekels === 0
                         ? checkout.deliveryMethod === 'pickup'
                           ? 'חינם (איסוף עצמי)'
-                          : 'חינם (הזמנה מעל המינימום)'
+                          : <>חינם (<Money amount={shippingPolicy.freeShippingThresholdShekels} /> ומעלה)</>
                         : <Money amount={pricing.shippingFeeShekels} />}
                     </span>
                   </div>

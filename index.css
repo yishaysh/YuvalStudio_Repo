@@ -22,9 +22,23 @@
     border-color: #ffff00 !important;
 }
 
+/* Keep dialogs, navigation bars, and solid overlays opaque in high contrast */
+.a11y-high-contrast [role="dialog"],
+.a11y-high-contrast nav,
+.a11y-high-contrast footer,
+.a11y-high-contrast .a11y-menu-trigger {
+    background-color: #000000 !important;
+    border: 2px solid #ffff00 !important;
+}
+
 .a11y-high-contrast button {
     border: 2px solid #ffff00 !important;
     background-color: #000000 !important;
+}
+
+.a11y-high-contrast :focus-visible {
+    outline: 3px solid #ffff00 !important;
+    outline-offset: 2px !important;
 }
 
 .a11y-high-contrast img, 
@@ -47,13 +61,34 @@
     text-underline-offset: 4px !important;
 }
 
-/* Stop Animations */
+/* Stop Animations (complete instantaneously without breaking modal visibility or focus rings) */
 .a11y-stop-animations *, 
 .a11y-stop-animations *::before, 
 .a11y-stop-animations *::after {
-    animation-play-state: paused !important;
-    animation: none !important;
-    transition: none !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+}
+
+/* Suppress non-essential floating widgets while any modal dialog is open */
+html[data-dialog-open="true"] .floating-widget-suppress-on-modal {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+}
+
+/* Reposition Accessibility trigger away from modal bottom CTAs when another dialog is open */
+html[data-dialog-open="true"] .a11y-menu-anchor:not([data-a11y-anchored="bottom-right"]) {
+    top: calc(5.25rem + env(safe-area-inset-top, 0px)) !important;
+    left: 0.75rem !important;
+    right: auto !important;
+    bottom: auto !important;
+}
+
+html[data-dialog-open="true"] .a11y-menu-anchor:not([data-a11y-anchored="bottom-right"]) .a11y-menu-trigger {
+    width: 2.75rem !important;
+    height: 2.75rem !important;
 }
 
 /* Custom Scrollbar */

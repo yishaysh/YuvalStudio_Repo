@@ -24,7 +24,7 @@ export const FloatingCartButton: React.FC = () => {
         animate={{ opacity: 1, transform: 'scale(1) translateY(0px)' }}
         exit={{ opacity: 0, transform: 'scale(0.8) translateY(20px)' }}
         transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
-        className={`fixed left-4 sm:left-6 z-[9985] print:hidden transition-[bottom] duration-200 ease-emil-out ${
+        className={`floating-widget-suppress-on-modal fixed left-4 sm:left-6 z-[9985] print:hidden transition-[bottom] duration-200 ease-emil-out ${
           isBookingPage
             ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))] sm:bottom-24'
             : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] sm:bottom-24'

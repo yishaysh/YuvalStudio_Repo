@@ -24,7 +24,7 @@ export const CookieBanner: React.FC = () => {
         animate={{ opacity: 1, transform: "translateY(0%)" }}
         exit={{ opacity: 0, transform: "translateY(100%)" }}
         transition={{ ease: [0.23, 1, 0.32, 1], duration: 0.3 }}
-        className="fixed bottom-0 left-0 right-0 z-[10001] p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-brand-surface/98 backdrop-blur-2xl border-t border-brand-primary/20 shadow-[0_-10px_35px_rgba(0,0,0,0.6)] text-right"
+        className="floating-widget-suppress-on-modal fixed bottom-0 left-0 right-0 z-[60] p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-brand-surface/98 backdrop-blur-2xl border-t border-brand-primary/20 shadow-[0_-10px_35px_rgba(0,0,0,0.6)] text-right"
       >
         <div className="container mx-auto max-w-6xl">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">

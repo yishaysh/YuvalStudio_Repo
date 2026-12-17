@@ -176,7 +176,12 @@ export const CookieSettingsModal: React.FC = () => {
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-[10005] flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-black/80 backdrop-blur-md"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            closeSettingsModal();
+          }
+        }}
+        className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-black/80 backdrop-blur-md"
       >
         <motion.div
           ref={dialogRef}
@@ -206,6 +211,7 @@ export const CookieSettingsModal: React.FC = () => {
               </div>
             </div>
             <button
+              type="button"
               onClick={closeSettingsModal}
               className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition-[color,background-color,transform] duration-150 ease-emil-out active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
               aria-label="סגירת חלון הגדרות עוגיות"

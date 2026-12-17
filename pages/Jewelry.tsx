@@ -64,8 +64,11 @@ const JewelryPage: React.FC = () => {
   );
   const [jewelryCatalog, setJewelryCatalog] = useState<JewelryItem[]>([]);
   const [shippingPolicy, setShippingPolicy] = useState<ShippingPolicyConfig>(AUTHORITATIVE_SHIPPING_POLICY);
+  const [enableStyleMatcher, setEnableStyleMatcher] = useState(false);
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => readGuestWishlist());
   const [wishlistNotice, setWishlistNotice] = useState<string | null>(null);
+  const lightboxCloseBtnRef = useRef<HTMLButtonElement>(null);
+  const detailCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   // U2 Inventory Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -118,6 +121,7 @@ const JewelryPage: React.FC = () => {
     try {
       const boot = await api.getBootstrap();
       setShippingPolicy(boot.shippingPolicy || AUTHORITATIVE_SHIPPING_POLICY);
+      setEnableStyleMatcher(boot.settings?.enable_style_matcher === true);
       const rawItems =
         Array.isArray(boot.inventoryItems) && boot.inventoryItems.length > 0
           ? boot.inventoryItems
@@ -273,18 +277,25 @@ const JewelryPage: React.FC = () => {
       if (isSelectionModeRef.current) setIsSelectionMode(false);
       else setSelectedIndex(null);
     },
+    initialFocusRef: lightboxCloseBtnRef,
   });
 
   const detailDialogRef = useDialogA11y({
     isOpen: Boolean(selectedDetailItem),
     onClose: () => setSelectedDetailItem(null),
+    initialFocusRef: detailCloseBtnRef,
   });
 
   const currentItem = selectedIndex !== null ? galleryItems[selectedIndex] : null;
   const taggedServices: Service[] = useMemo(
     () =>
       (currentItem?.taggedServices || []).filter(
-        (svc: any) => Boolean(svc) && svc.is_active !== false
+        (svc: any) =>
+          Boolean(svc) &&
+          svc.is_active !== false &&
+          Boolean(svc.id) &&
+          Boolean(svc.name) &&
+          parsePriceToShekels(svc.price) > 0
       ),
     [currentItem]
   );
@@ -462,6 +473,27 @@ const JewelryPage: React.FC = () => {
                 </div>
               )}
 
+              {enableStyleMatcher && (
+                <div className="mb-6 p-4 rounded-2xl bg-brand-surface/60 border border-brand-primary/25 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 text-right">
+                    <div className="w-10 h-10 rounded-full bg-brand-primary/15 border border-brand-primary/30 flex items-center justify-center text-brand-primary shrink-0">
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-white">רוצה עזרה בבחירת הסגנון שלך?</p>
+                      <p className="text-xs text-slate-400">דפדפי במהירות בין סגנונות הפירסינג שלנו ובחרי את המועדפים עלייך</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/style-matcher')}
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-brand-primary/15 hover:bg-brand-primary text-brand-primary hover:text-brand-dark border border-brand-primary/30 text-xs font-semibold transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                  >
+                    למתאים הסגנון
+                  </button>
+                </div>
+              )}
+
               <motion.div
                 initial="hidden"
                 animate="visible"
@@ -478,7 +510,15 @@ const JewelryPage: React.FC = () => {
               >
                 {galleryItems.map((item, i) => {
                   const isWishlisted = wishlistIds.includes(String(item.id));
-                  const itemLabel = item.title || item.name || `תכשיט פירסינג בגלריה - דגם ${i + 1}`;
+                  const itemLabel = item.title || item.name || `תמונת השראה בגלריה ${i + 1}`;
+                  const itemHasConfirmedTags = (item.taggedServices || []).some(
+                    (svc: any) =>
+                      Boolean(svc) &&
+                      svc.is_active !== false &&
+                      Boolean(svc.id) &&
+                      Boolean(svc.name) &&
+                      parsePriceToShekels(svc.price) > 0
+                  );
                   return (
                     <m.div
                       key={item.id || i}
@@ -496,8 +536,8 @@ const JewelryPage: React.FC = () => {
                         aria-label={`הגדלת ${itemLabel}`}
                         className="w-full h-full block cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                       >
-                        {/* Overlay - Centered "Get The Look" */}
-                        {item.taggedServices?.length > 0 && (
+                        {/* Overlay - Centered "Get The Look" only when confirmed tagged services exist */}
+                        {itemHasConfirmedTags && (
                           <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 ease-emil-out z-10 flex items-center justify-center pointer-events-none">
                             <div className="text-white transform scale-95 group-hover:scale-100 transition-transform duration-200 ease-emil-out bg-black/60 px-5 py-2.5 rounded-full border border-white/20 shadow-xl backdrop-blur-md">
                               <p className="font-serif text-sm md:text-base flex items-center gap-2 tracking-wide">
@@ -558,7 +598,7 @@ const JewelryPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-brand-primary shrink-0" />
                 <span>
-                  <strong>רכישת תכשיטים אונליין:</strong> משלוח עד הבית (<Money amount={shippingPolicy.deliveryFeeShekels} /> • חינם בקנייה מ-<Money amount={shippingPolicy.freeShippingThresholdShekels} /> • {shippingPolicy.estimatedDeliveryTime}) או איסוף חינם מהסטודיו | טיטניום ASTM F-136 וזהב 14K
+                  <strong>רכישת תכשיטים אונליין:</strong> משלוח עד הבית (<Money amount={shippingPolicy.deliveryFeeShekels} /> • חינם בקנייה ב-<Money amount={shippingPolicy.freeShippingThresholdShekels} /> ומעלה • {shippingPolicy.estimatedDeliveryTime}) או איסוף חינם מהסטודיו | טיטניום ASTM F-136 וזהב 14K
                 </span>
               </div>
               <button
@@ -808,45 +848,43 @@ const JewelryPage: React.FC = () => {
         )}
       </div>
 
-      {/* Legacy code continues... */}
+      {/* Gallery Lightbox Modal */}
       <AnimatePresence>
         {selectedIndex !== null && (
           <m.div
-            // ... (rest of modal code)
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={() => setSelectedIndex(null)}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-0 md:p-8 backdrop-blur-xl"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-0 md:p-8 pt-safe pb-safe backdrop-blur-xl overflow-y-auto"
           >
-            {/* ... modal content ... */}
             <div
               ref={lightboxDialogRef}
               role="dialog"
               aria-modal="true"
-              aria-label="תצוגת תכשיט מוגדלת"
+              aria-label="תצוגת השראה מוגדלת"
               tabIndex={-1}
-              className="relative w-full max-w-6xl h-full md:h-auto md:max-h-[90vh] bg-brand-surface rounded-none md:rounded-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl border border-white/10 focus:outline-none"
+              className="relative w-full max-w-6xl max-h-[100dvh] h-[100dvh] md:h-auto md:max-h-[90dvh] bg-brand-surface rounded-none md:rounded-3xl overflow-y-auto md:overflow-hidden flex flex-col md:flex-row shadow-2xl border border-white/10 focus:outline-none"
               onClick={(e: any) => e.stopPropagation()}
             >
-              {/* ... */}
               <button
+                ref={lightboxCloseBtnRef}
                 type="button"
                 onClick={() => setSelectedIndex(null)}
                 aria-label="סגור תצוגה מוגדלת"
-                className="absolute top-4 right-4 z-50 p-2 bg-black/40 hover:bg-black/60 text-white rounded-full backdrop-blur-md transition-[background-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.95] border border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] md:top-4 right-4 z-50 min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center bg-black/50 hover:bg-black/70 text-white rounded-full backdrop-blur-md transition-[background-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.95] border border-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               >
                 <X className="w-6 h-6" />
               </button>
 
-              <div className="w-full md:w-2/3 h-[40vh] md:h-auto relative bg-black flex items-center justify-center group overflow-hidden">
+              <div className="w-full md:w-2/3 h-[38dvh] min-h-[210px] shrink-0 md:h-auto md:min-h-[440px] relative bg-black flex items-center justify-center group overflow-hidden">
                 {/* Navigation Arrows */}
                 <button
                   type="button"
                   onClick={handlePrev}
                   aria-label="לתמונה הקודמת"
-                  className="absolute right-4 top-1/2 -translate-y-1/2 z-20 text-white/90 hover:text-white p-3 rounded-full bg-black/30 hover:bg-black/50 backdrop-blur-sm transition-[background-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.95] border border-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                  className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center text-white/90 hover:text-white rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-sm transition-[background-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.95] border border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                 >
                   <ChevronRight className="w-6 h-6" />
                 </button>
@@ -854,7 +892,7 @@ const JewelryPage: React.FC = () => {
                   type="button"
                   onClick={handleNext}
                   aria-label="לתמונה הבאה"
-                  className="absolute left-4 top-1/2 -translate-y-1/2 z-20 text-white/90 hover:text-white p-3 rounded-full bg-black/30 hover:bg-black/50 backdrop-blur-sm transition-[background-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.95] border border-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                  className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center text-white/90 hover:text-white rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-sm transition-[background-color,color,transform] duration-[160ms] ease-emil-out active:scale-[0.95] border border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                 >
                   <ChevronLeft className="w-6 h-6" />
                 </button>
@@ -878,12 +916,12 @@ const JewelryPage: React.FC = () => {
                     dragElastic={1}
                     onDragEnd={handleDragEnd}
                     className="absolute max-w-full max-h-full object-contain touch-pan-y"
-                    alt={currentItem?.title || currentItem?.name || 'תצוגת השראה בגלריה'}
+                    alt={currentItem?.title || currentItem?.name || `תמונת השראה בגלריה ${selectedIndex + 1}`}
                   />
                 </AnimatePresence>
               </div>
 
-              <div className="w-full md:w-1/3 bg-brand-dark/95 border-l border-white/5 flex flex-col h-[60vh] md:h-auto relative overflow-hidden z-30">
+              <div className="w-full md:w-1/3 bg-brand-dark/95 border-t md:border-t-0 md:border-l border-white/5 flex flex-col flex-1 min-h-0 md:h-auto relative z-30">
                 <AnimatePresence mode="wait">
                   {!isSelectionMode ? (
                     <m.div
@@ -891,53 +929,58 @@ const JewelryPage: React.FC = () => {
                       initial={{ opacity: 0, x: 20 }}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -20 }}
-                      className="flex flex-col h-full"
+                      className="flex flex-col flex-1 min-h-0"
                     >
-                      <div className="p-6 md:p-8 flex-1 overflow-y-auto custom-scrollbar">
-                        <div className="mb-6 pb-6 border-b border-white/10 text-center">
-                          <h2 className="text-3xl font-serif text-white mb-2">Get The Look</h2>
-                          <p className="text-slate-400 text-sm">הפריטים המופיעים בתמונה זו</p>
-                        </div>
-                        {/* Items List */}
+                      <div className="p-5 sm:p-6 md:p-8 flex-1 overflow-y-auto custom-scrollbar">
                         {taggedServices.length > 0 ? (
-                          <div className="space-y-4">
-                            {taggedServices.map((item, idx) => (
-                              <div key={item.id || idx} className="flex justify-between items-center p-3 rounded-xl bg-white/5 border border-white/5 hover:border-brand-primary/30 transition-colors">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-8 h-8 rounded-full bg-brand-primary/10 flex items-center justify-center text-brand-primary">
-                                    <Tag className="w-4 h-4" />
-                                  </div>
-                                  <div>
-                                    <p className="text-slate-200 font-medium text-sm">{item.name}</p>
-                                    <p className="text-[10px] text-slate-500 uppercase tracking-wider">{item.category}</p>
-                                  </div>
-                                </div>
-                                <Money amount={item.price} className="text-white font-serif" />
-                              </div>
-                            ))}
-
-                            <div className="mt-8 p-4 bg-brand-surface rounded-xl border border-brand-primary/20">
-                              <div className="flex justify-between items-end mb-1">
-                                <span className="text-slate-400">סה"כ לוק משוער</span>
-                                <Money amount={totalPrice} className="text-2xl font-serif text-brand-primary" />
-                              </div>
-                              <p className="text-[10px] text-slate-500">* המחיר כולל תכשיט פתיחה סטנדרטי (טיטניום ASTM F-136) וביצוע</p>
+                          <>
+                            <div className="mb-6 pb-5 border-b border-white/10 text-center">
+                              <h2 className="text-2xl sm:text-3xl font-serif text-white mb-2">Get The Look</h2>
+                              <p className="text-slate-400 text-sm">הפריטים המופיעים בתמונה זו</p>
                             </div>
-                          </div>
+                            <div className="space-y-4">
+                              {taggedServices.map((item, idx) => (
+                                <div key={item.id || idx} className="flex justify-between items-center p-3 rounded-xl bg-white/5 border border-white/5 hover:border-brand-primary/30 transition-colors">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-brand-primary/10 flex items-center justify-center text-brand-primary">
+                                      <Tag className="w-4 h-4" />
+                                    </div>
+                                    <div>
+                                      <p className="text-slate-200 font-medium text-sm">{item.name}</p>
+                                      <p className="text-[10px] text-slate-500 uppercase tracking-wider">{item.category}</p>
+                                    </div>
+                                  </div>
+                                  <Money amount={item.price} className="text-white font-serif" />
+                                </div>
+                              ))}
+
+                              <div className="mt-6 p-4 bg-brand-surface rounded-xl border border-brand-primary/20">
+                                <div className="flex justify-between items-end mb-1">
+                                  <span className="text-slate-400">סה&quot;כ לוק משוער</span>
+                                  <Money amount={totalPrice} className="text-2xl font-serif text-brand-primary" />
+                                </div>
+                                <p className="text-[10px] text-slate-500">* המחיר כולל תכשיט פתיחה סטנדרטי (טיטניום ASTM F-136) וביצוע</p>
+                              </div>
+                            </div>
+                          </>
                         ) : (
-                          <div className="flex flex-col items-center justify-center min-h-[10rem] text-center px-4 text-slate-400">
-                            <ShoppingBag className="w-8 h-8 mb-3 opacity-50" />
-                            <p className="text-sm leading-relaxed">
-                              לתמונה זו טרם שויכו שירותים בקטלוג או שחלקם אינם זמינים כרגע.
+                          <div className="flex flex-col items-center justify-center min-h-[10rem] text-center px-2 space-y-3">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-primary/10 border border-brand-primary/25 text-brand-primary text-xs font-medium">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              להשראה בלבד
+                            </span>
+                            <h2 className="text-2xl font-serif text-white">גלריית השראה</h2>
+                            <p className="text-sm text-slate-300 leading-relaxed">
+                              תמונה זו מוצגת להשראה בלבד ללא שיוך לשירות או מחיר ספציפי. ניתן לקבוע תור כללי להתייעצות בסטודיו או לעיין במלאי התכשיטים שלנו.
                             </p>
                           </div>
                         )}
                       </div>
 
-                      <div className="p-6 border-t border-white/10 bg-brand-surface/95 backdrop-blur-sm z-10 mt-auto">
+                      <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-6 border-t border-white/10 bg-brand-surface/95 backdrop-blur-sm z-10 mt-auto shrink-0">
                         {taggedServices.length > 0 ? (
                           <>
-                            <Button onClick={handleOpenSelection} className="w-full py-4 text-lg mb-2 shadow-xl shadow-brand-primary/20">
+                            <Button onClick={handleOpenSelection} className="w-full min-h-[44px] py-3.5 text-base sm:text-lg mb-2 shadow-xl shadow-brand-primary/20">
                               <span className="flex items-center justify-center gap-2">
                                 אני רוצה את הלוק הזה <Calendar className="w-4 h-4" />
                               </span>
@@ -945,14 +988,24 @@ const JewelryPage: React.FC = () => {
                             <p className="text-center text-[10px] text-slate-500">לחיצה תעביר לבחירת הפריטים הרצויים</p>
                           </>
                         ) : (
-                          <>
-                            <Button onClick={handleConsultLookBooking} className="w-full py-4 text-base mb-2 shadow-xl shadow-brand-primary/20">
+                          <div className="space-y-2.5">
+                            <Button onClick={handleConsultLookBooking} className="w-full min-h-[44px] py-3.5 text-base shadow-xl shadow-brand-primary/20">
                               <span className="flex items-center justify-center gap-2">
-                                קביעת תור / התייעצות על הלוק <Calendar className="w-4 h-4" />
+                                קביעת תור / התייעצות בסטודיו <Calendar className="w-4 h-4" />
                               </span>
                             </Button>
-                            <p className="text-center text-[10px] text-slate-500">ניתן לבחור את האזורים והתכשיטים בתיאום התור</p>
-                          </>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedIndex(null);
+                                setActiveTab('inventory');
+                              }}
+                              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-sm font-medium transition-colors flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                            >
+                              <ShoppingBag className="w-4 h-4 text-brand-primary" />
+                              <span>לצפייה במלאי התכשיטים</span>
+                            </button>
+                          </div>
                         )}
                       </div>
                     </m.div>
@@ -962,10 +1015,10 @@ const JewelryPage: React.FC = () => {
                       initial={{ opacity: 0, x: 20 }}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -20 }}
-                      className="flex flex-col h-full bg-brand-dark"
+                      className="flex flex-col flex-1 min-h-0 bg-brand-dark"
                     >
                       {/* Selection Mode Content */}
-                      <div className="p-6 border-b border-white/10 flex items-center justify-between">
+                      <div className="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between shrink-0">
                         <div>
                           <h2 className="text-2xl font-serif text-white">הרכבת הלוק</h2>
                           <p className="text-slate-400 text-xs">בחרי את הפריטים שתרצי לבצע</p>
@@ -974,13 +1027,13 @@ const JewelryPage: React.FC = () => {
                           type="button"
                           onClick={() => setIsSelectionMode(false)}
                           aria-label="חזרה לפרטי הלוק"
-                          className="text-slate-400 hover:text-white p-2 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                          className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                         >
                           <X className="w-5 h-5" />
                         </button>
                       </div>
 
-                      <div className="p-6 flex-1 overflow-y-auto custom-scrollbar">
+                      <div className="p-5 sm:p-6 flex-1 overflow-y-auto custom-scrollbar">
                         <div className="space-y-3">
                           {taggedServices.map((item) => {
                             const isSelected = selectedServices.some((s) => s.id === item.id);
@@ -990,7 +1043,7 @@ const JewelryPage: React.FC = () => {
                                 key={item.id}
                                 onClick={() => toggleServiceSelection(item)}
                                 aria-pressed={isSelected}
-                                className={`w-full text-right flex justify-between items-center p-4 rounded-xl border cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isSelected ? 'bg-brand-primary/10 border-brand-primary' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
+                                className={`w-full min-h-[44px] text-right flex justify-between items-center p-4 rounded-xl border cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isSelected ? 'bg-brand-primary/10 border-brand-primary' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
                               >
                                 <div className="flex items-center gap-4">
                                   <div className={`transition-colors ${isSelected ? 'text-brand-primary' : 'text-slate-600'}`}>
@@ -1008,12 +1061,12 @@ const JewelryPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="p-6 border-t border-white/10 bg-brand-surface/95 backdrop-blur-sm z-10">
+                      <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-6 border-t border-white/10 bg-brand-surface/95 backdrop-blur-sm z-10 shrink-0">
                         <div className="flex justify-between items-end mb-4 px-1">
-                          <span className="text-slate-400 text-sm">סה"כ נבחר</span>
+                          <span className="text-slate-400 text-sm">סה&quot;כ נבחר</span>
                           <Money amount={selectedPrice} className="text-2xl font-serif text-white" />
                         </div>
-                        <Button onClick={handleFinalBooking} className="w-full py-4 text-lg shadow-xl" disabled={selectedServices.length === 0}>
+                        <Button onClick={handleFinalBooking} className="w-full min-h-[44px] py-3.5 text-base sm:text-lg shadow-xl" disabled={selectedServices.length === 0}>
                           המשך לקביעת תור ({pluralizeHebrew(selectedServices.length, 'פריט אחד', `${selectedServices.length} פריטים`)})
                         </Button>
                       </div>
@@ -1029,7 +1082,7 @@ const JewelryPage: React.FC = () => {
       {/* U2 Inventory Item Details Modal */}
       {selectedDetailItem && (
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 pt-safe pb-safe overflow-y-auto"
           onClick={() => setSelectedDetailItem(null)}
         >
           <div
@@ -1039,7 +1092,7 @@ const JewelryPage: React.FC = () => {
             aria-label={`פרטי תכשיט: ${selectedDetailItem.name}`}
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-brand-surface border border-white/10 rounded-3xl overflow-hidden shadow-2xl focus:outline-none"
+            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-brand-surface border border-white/10 rounded-3xl shadow-2xl focus:outline-none"
           >
             <div className="relative aspect-[16/10] bg-brand-dark/60">
               <SmartImage
@@ -1048,10 +1101,11 @@ const JewelryPage: React.FC = () => {
                 className="w-full h-full object-cover"
               />
               <button
+                ref={detailCloseBtnRef}
                 type="button"
                 onClick={() => setSelectedDetailItem(null)}
                 aria-label="סגור פרטי תכשיט"
-                className="absolute top-3 right-3 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                className="absolute top-3 right-3 min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               >
                 <X className="w-5 h-5" />
               </button>

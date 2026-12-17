@@ -17,6 +17,38 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   });
 }
 
+// Reference-counted stack of open dialogs for scroll locking, overlay suppression,
+// and strict LIFO keyboard handling regardless of DOM mounting order.
+let nextDialogId = 1;
+const openDialogStack: number[] = [];
+let openDialogCount = 0;
+let previousBodyOverflow: string | null = null;
+
+function registerOpenDialog(dialogId: number) {
+  openDialogStack.push(dialogId);
+  openDialogCount = openDialogStack.length;
+
+  if (openDialogCount === 1) {
+    previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.dataset.dialogOpen = 'true';
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function unregisterOpenDialog(dialogId: number) {
+  const index = openDialogStack.indexOf(dialogId);
+  if (index !== -1) {
+    openDialogStack.splice(index, 1);
+  }
+  openDialogCount = openDialogStack.length;
+
+  if (openDialogCount === 0) {
+    delete document.documentElement.dataset.dialogOpen;
+    document.body.style.overflow = previousBodyOverflow ?? '';
+    previousBodyOverflow = null;
+  }
+}
+
 export interface UseDialogA11yOptions {
   isOpen: boolean;
   onClose: () => void;
@@ -40,6 +72,9 @@ export function useDialogA11y({
   useEffect(() => {
     if (!isOpen) return;
 
+    const dialogId = nextDialogId++;
+    registerOpenDialog(dialogId);
+
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -50,6 +85,9 @@ export function useDialogA11y({
         initialFocusRef?.current ||
         getFocusableElements(container)[0] ||
         container;
+      if (target === container && !container.hasAttribute('tabindex')) {
+        container.setAttribute('tabindex', '-1');
+      }
       if (target && typeof target.focus === 'function') {
         target.focus({ preventScroll: true });
       }
@@ -59,15 +97,9 @@ export function useDialogA11y({
       const container = containerRef.current;
       if (!container) return;
 
-      // Only let the topmost open modal/drawer handle global Escape / Tab trapping
-      const openModals = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')
-      );
-      if (openModals.length > 0) {
-        const topmost = openModals[openModals.length - 1];
-        if (topmost !== container && !container.contains(topmost) && !topmost.contains(container)) {
-          return;
-        }
+      // Only let the topmost opened dialog handle Escape and Tab trapping
+      if (openDialogStack[openDialogStack.length - 1] !== dialogId) {
+        return;
       }
 
       if (event.key === 'Escape' && closeOnEscape) {
@@ -108,6 +140,7 @@ export function useDialogA11y({
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown, true);
+      unregisterOpenDialog(dialogId);
 
       if (restoreFocus && previousFocusRef.current && previousFocusRef.current.isConnected) {
         const toRestore = previousFocusRef.current;
