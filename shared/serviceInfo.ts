@@ -136,3 +136,38 @@ export function translateCategoryHe(
   const mapped = CATEGORY_HE_MAP[rawCategory.toLowerCase()];
   return mapped || rawCategory;
 }
+
+/**
+ * Returns guaranteed non-empty Hebrew material and description specs for a jewelry item
+ * so product modals never omit material or description when DB fields are blank.
+ */
+export function getJewelryDisplaySpecs(item?: {
+  name?: string | null;
+  category?: string | null;
+  material?: string | null;
+  description?: string | null;
+} | null): { material: string; description: string } {
+  const name = typeof item?.name === 'string' ? item.name.trim() : '';
+  const lowerName = name.toLowerCase();
+  const isAftercare = AFTERCARE_NAME_KEYWORDS.some((kw) => lowerName.includes(kw));
+
+  const explicitMaterial = typeof item?.material === 'string' ? item.material.trim() : '';
+  const material =
+    explicitMaterial ||
+    (isAftercare
+      ? 'תמיסת מי מלח סטרילית 0.9%'
+      : lowerName.includes('זהב') || lowerName.includes('gold')
+        ? 'זהב מלא 14K'
+        : lowerName.includes('טיטניום') || lowerName.includes('titanium')
+          ? 'טיטניום רפואי ASTM F-136'
+          : 'טיטניום רפואי ASTM F-136 / זהב 14K');
+
+  const explicitDescription = typeof item?.description === 'string' ? item.description.trim() : '';
+  const description =
+    explicitDescription ||
+    (isAftercare
+      ? 'תמיסת מי מלח סטרילית לניקוי עדין ויומיומי של פירסינג בתהליך החלמה.'
+      : `תכשיט פירסינג היפואלרגני ואיכותי מהקולקציה של סטודיו יובל (${material}), מותאם לשימוש יומיומי ולהחלמה בטוחה.`);
+
+  return { material, description };
+}

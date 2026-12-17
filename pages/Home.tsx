@@ -76,7 +76,7 @@ const Home: React.FC = () => {
               <span className="text-xs uppercase tracking-widest text-slate-200 font-medium">אומנות הגוף והנפש</span>
             </div>
             <h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-serif mb-4 md:mb-6 leading-tight text-white tracking-tight drop-shadow-2xl">
-              הסטודיו של{' '}<span className="text-brand-primary italic">יובל</span>
+              הסטודיו של{'\u00A0'}<span className="text-brand-primary italic">יובל</span>
             </h1>
             <p className="text-white text-base sm:text-lg md:text-2xl font-light max-w-2xl mx-auto mb-7 md:mb-9 leading-relaxed drop-shadow-lg text-shadow-sm">
               חלל אינטימי ומקצועי המוקדש לאסתטיקה ודיוק.

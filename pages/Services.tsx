@@ -115,10 +115,14 @@ const ServicesPage: React.FC = () => {
             const fallbackInfo = getServiceFallbackInfo(service.name);
             const pain = showPainLevel ? getPainDisplay(service.pain_level) : null;
             const healing = extractHealingTime(service) || fallbackInfo?.healingTime || null;
+            const rawDesc = typeof service.description === 'string' ? service.description.trim() : '';
+            const descWithoutHealing = rawDesc
+              .replace(/(?:זמן החלמה(?:\s+משוער)?|החלמה(?:\s+מלאה)?)\s*:\s*[^.;\n]+[.;]?/gi, '')
+              .trim();
             const description =
-              (typeof service.description === 'string' && service.description.trim()) ||
-              fallbackInfo?.description ||
-              '';
+              descWithoutHealing.length >= 12
+                ? rawDesc
+                : fallbackInfo?.description || rawDesc;
             const categoryLabel = translateCategoryHe(service.category, service.name);
 
             return (

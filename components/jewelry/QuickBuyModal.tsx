@@ -16,7 +16,7 @@ import { useJewelryCart } from '../../contexts/JewelryCartContext';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { Money } from '../Money';
 import { useJewelryCheckout } from './useJewelryCheckout';
-import { translateCategoryHe } from '../../shared/serviceInfo';
+import { getJewelryDisplaySpecs, translateCategoryHe } from '../../shared/serviceInfo';
 
 const m = motion as any;
 const QUICKBUY_DRAFT_KEY = 'yuval_quickbuy_draft_v1';
@@ -196,12 +196,12 @@ export const QuickBuyModal: React.FC = () => {
                       </span>
                     </div>
                     <h4 className="text-base font-medium text-white leading-snug">{quickBuyItem.name}</h4>
-                    {quickBuyItem.material && (
-                      <p className="text-[11px] text-slate-300 mt-0.5">חומר: {quickBuyItem.material}</p>
-                    )}
-                    {quickBuyItem.description && (
-                      <p className="text-xs text-slate-400 line-clamp-2 mt-1 leading-relaxed">{quickBuyItem.description}</p>
-                    )}
+                    <p className="text-[11px] text-slate-300 mt-0.5">
+                      חומר: {getJewelryDisplaySpecs(quickBuyItem).material}
+                    </p>
+                    <p className="text-xs text-slate-400 line-clamp-2 mt-1 leading-relaxed">
+                      {getJewelryDisplaySpecs(quickBuyItem).description}
+                    </p>
                     <Money amount={quickBuyItem.price} className="text-sm font-serif font-bold text-brand-primary mt-1.5 block" />
                   </div>
 

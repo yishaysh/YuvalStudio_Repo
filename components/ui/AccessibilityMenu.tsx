@@ -47,7 +47,7 @@ export const AccessibilityMenu = () => {
     return (
         <div
             data-a11y-anchored={anchorMode ?? undefined}
-            className={`a11y-menu-anchor fixed right-4 sm:right-6 ${isOpen ? 'z-[125]' : 'z-[120]'} print:hidden transition-[bottom,top] duration-200 ease-emil-out ${
+            className={`a11y-menu-anchor fixed right-4 sm:right-6 ${isOpen ? 'z-[125]' : 'z-[120] floating-widget-suppress-on-modal'} print:hidden transition-[bottom,top] duration-200 ease-emil-out ${
                 isBookingPage ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-6' : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:bottom-6'
             }`}
         >

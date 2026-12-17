@@ -302,6 +302,20 @@ try {
   await clickButtonByText(page, 'דלגי על השלב');
   await waitForText(page, 'בחרי תאריך');
 
+  // If today's slots have already passed (late afternoon/evening), click the next open day button
+  await new Promise((r) => setTimeout(r, 400));
+  await page.evaluate(() => {
+    const hasSlot = Array.from(document.querySelectorAll('button')).some(
+      (b) => /^\d{2}:\d{2}$/.test((b.textContent || '').trim()) && !b.disabled
+    );
+    if (!hasSlot) {
+      const nextDayBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('עברי ליום פתוח אחר')
+      );
+      if (nextDayBtn) nextDayBtn.click();
+    }
+  });
+
   // Select first available open day pill then first available time slot
   await page.waitForFunction(
     () => Array.from(document.querySelectorAll('button')).some((b) => /^\d{2}:\d{2}$/.test((b.textContent || '').trim()) && !b.disabled),
@@ -654,18 +668,18 @@ try {
     const text = dialog ? dialog.innerText : '';
     const dialogOpenAttr = document.documentElement.dataset.dialogOpen;
     const a11yBtn = document.querySelector('button[aria-label="תפריט נגישות"]');
-    const a11yRect = a11yBtn ? a11yBtn.getBoundingClientRect() : null;
+    const a11yVisibility = a11yBtn ? window.getComputedStyle(a11yBtn).visibility : 'hidden';
     return {
       dialogOpenAttr,
       hasInspirationOnly: text.includes('להשראה בלבד'),
       hasMadeUpPrice: text.includes('₪'),
-      a11yTop: a11yRect ? a11yRect.top : 999,
+      a11yVisibility,
     };
   });
   assert.equal(lightboxChecks.dialogOpenAttr, 'true', 'Open lightbox must set data-dialog-open="true"');
   assert.equal(lightboxChecks.hasInspirationOnly, true, 'Untagged gallery item must show inspiration-only state');
   assert.equal(lightboxChecks.hasMadeUpPrice, false, 'Inspiration-only lightbox must not show a made-up ₪ price');
-  assert.ok(lightboxChecks.a11yTop < 200, `Accessibility trigger should dock near top-left while dialog open, got top=${lightboxChecks.a11yTop}`);
+  assert.equal(lightboxChecks.a11yVisibility, 'hidden', 'Accessibility floating trigger should be hidden while full-screen dialog is open');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 5000 });
 

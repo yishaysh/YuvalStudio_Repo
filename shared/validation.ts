@@ -22,6 +22,25 @@ export function toWhatsAppPhone972(raw: string): string {
   return `972${digits}`;
 }
 
+/**
+ * Normalizes Israeli phone numbers to a consistent dashed display format (e.g. 054-7513343).
+ */
+export function formatIsraeliPhone(raw?: string | null): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  let digits = trimmed.replace(/\D/g, '');
+  if (digits.startsWith('972') && digits.length >= 11) {
+    digits = `0${digits.slice(3)}`;
+  }
+  if (/^05\d{8}$/.test(digits) || /^07\d{8}$/.test(digits)) {
+    return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  }
+  if (/^0[23489]\d{7}$/.test(digits)) {
+    return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+  }
+  return trimmed;
+}
+
 export interface JewelryOrderFormInput {
   clientName: string;
   clientPhone: string;

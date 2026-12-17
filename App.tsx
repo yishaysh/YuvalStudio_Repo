@@ -21,7 +21,7 @@ import { JewelryCartProvider } from './contexts/JewelryCartContext';
 import { JewelryCartDrawer } from './components/jewelry/JewelryCartDrawer';
 import { QuickBuyModal } from './components/jewelry/QuickBuyModal';
 import { FloatingCartButton } from './components/jewelry/FloatingCartButton';
-import { sanitizeExternalUrl } from './shared/validation';
+import { formatIsraeliPhone, sanitizeExternalUrl } from './shared/validation';
 import { formatMinutesToHHMM, isStudioCompletelyClosed, parseTimeEndpointToMinutes, type WorkingHoursMap } from './shared/availability';
 
 // Lazy Load Pages - Must use explicit string literals for static analysis
@@ -206,7 +206,9 @@ const App: React.FC = () => {
   const safeInstagramHref = normalizeInstagramUrl(
     sanitizeExternalUrl(instagramUrl, DEFAULT_STUDIO_DETAILS.instagram_url)
   );
+  const displayPhone = formatIsraeliPhone(phone);
   const waPhone = getStudioWhatsAppPhone(phone);
+  const isClosedSchedule = isStudioCompletelyClosed(workingHours);
   const footerHoursLines = getFooterHoursLines(workingHours);
 
   return (
@@ -357,7 +359,9 @@ const App: React.FC = () => {
 
               {/* Col 4: Verified Contact & Location */}
               <div className="space-y-4">
-                <h4 className="text-white font-serif font-medium text-base">יצירת קשר ושעות פעילות</h4>
+                <h4 className="text-white font-serif font-medium text-base">
+                  {isClosedSchedule ? 'יצירת קשר' : 'יצירת קשר ושעות פעילות'}
+                </h4>
                 <ul className="space-y-2 text-sm text-slate-400">
                   <li className="flex items-start gap-2.5">
                     <MapPin className="w-4 h-4 text-brand-primary shrink-0 mt-3" aria-hidden="true" />
@@ -374,8 +378,8 @@ const App: React.FC = () => {
                   </li>
                   <li className="flex flex-wrap items-center gap-1.5">
                     <span className="text-slate-400">טלפון:</span>
-                    <a href={`tel:${phone}`} className="min-h-[44px] inline-flex items-center hover:text-white transition-colors">
-                      <bdi dir="ltr">{phone}</bdi>
+                    <a href={`tel:${displayPhone}`} className="min-h-[44px] inline-flex items-center hover:text-white transition-colors">
+                      <bdi dir="ltr">{displayPhone}</bdi>
                     </a>
                     {waPhone && (
                       <>
@@ -393,7 +397,7 @@ const App: React.FC = () => {
                   </li>
                   <li>
                     <a href={`mailto:${email}`} className="min-h-[44px] inline-flex items-center gap-1 hover:text-white transition-colors">
-                      <span>דוא&quot;ל:</span>{' '}<bdi dir="ltr">{email}</bdi>
+                      <span>דוא&quot;ל:{'\u00A0'}</span><bdi dir="ltr">{email}</bdi>
                     </a>
                   </li>
                   <li className="flex items-start gap-2 pt-1 text-xs text-slate-400">
@@ -433,7 +437,7 @@ const App: React.FC = () => {
             {/* Bottom Sub-bar */}
             <div className="border-t border-white/5 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
               <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-right">
-                <span>© 2026{' '}{studioName}. כל הזכויות שמורות.</span>
+                <span>{`© 2026\u00A0${studioName}. כל הזכויות שמורות.`}</span>
                 <span className="hidden sm:inline text-white/10">|</span>
                 <span>{businessName} ({registrationNumber})</span>
               </div>

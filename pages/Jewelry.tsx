@@ -14,7 +14,7 @@ import { useDialogA11y } from '../hooks/useDialogA11y';
 import { agorotToShekels, parsePriceToShekels, sumAgorot } from '../shared/money';
 import { AUTHORITATIVE_SHIPPING_POLICY, ShippingPolicyConfig } from '../shared/shipping';
 import { pluralizeHebrew } from '../shared/validation';
-import { translateCategoryHe } from '../shared/serviceInfo';
+import { getJewelryDisplaySpecs, translateCategoryHe } from '../shared/serviceInfo';
 
 const m = motion as any;
 const GUEST_WISHLIST_KEY = 'yuval_guest_wishlist_v1';
@@ -399,7 +399,7 @@ const JewelryPage: React.FC = () => {
   const duplicateVariantBadges = useMemo(() => {
     const groups = new Map<string, JewelryItem[]>();
     for (const item of jewelryCatalog) {
-      const key = String(item.name || '').trim().toLowerCase();
+      const key = String(item.name || '').trim().replace(/\s+/g, ' ').toLowerCase();
       if (!key) continue;
       const list = groups.get(key) || [];
       list.push(item);
@@ -409,8 +409,9 @@ const JewelryPage: React.FC = () => {
     const badges = new Map<string, string>();
     groups.forEach((items) => {
       if (items.length <= 1) return;
+      const hasStockDiff = new Set(items.map((it) => it.in_stock !== false)).size > 1;
       items.forEach((item, index) => {
-        const parts: string[] = [];
+        const parts: string[] = [`דגם ${index + 1}`];
         if (item.material && String(item.material).trim()) {
           parts.push(String(item.material).trim());
         }
@@ -418,32 +419,12 @@ const JewelryPage: React.FC = () => {
           parts.push(String(item.diameter).trim());
         } else if (item.description && String(item.description).trim()) {
           const cleanDesc = String(item.description).trim();
-          parts.push(cleanDesc.length > 34 ? `${cleanDesc.slice(0, 34)}…` : cleanDesc);
+          parts.push(cleanDesc.length > 28 ? `${cleanDesc.slice(0, 28)}…` : cleanDesc);
         }
-        if (parts.length === 0) {
+        if (hasStockDiff) {
           parts.push(item.in_stock === false ? 'אזל מהמלאי' : 'במלאי');
         }
-        const candidate = parts.join(' • ');
-        const duplicateCandidateCount = items.filter((other) => {
-          const otherParts: string[] = [];
-          if (other.material && String(other.material).trim()) otherParts.push(String(other.material).trim());
-          if (other.diameter && String(other.diameter).trim()) {
-            otherParts.push(String(other.diameter).trim());
-          } else if (other.description && String(other.description).trim()) {
-            const clean = String(other.description).trim();
-            otherParts.push(clean.length > 34 ? `${clean.slice(0, 34)}…` : clean);
-          }
-          if (otherParts.length === 0) {
-            otherParts.push(other.in_stock === false ? 'אזל מהמלאי' : 'במלאי');
-          }
-          return otherParts.join(' • ') === candidate;
-        }).length;
-
-        const finalLabel =
-          duplicateCandidateCount > 1
-            ? `וריאנט ${index + 1} • ${candidate}`
-            : candidate;
-        badges.set(String(item.id), finalLabel);
+        badges.set(String(item.id), parts.join(' • '));
       });
     });
 
@@ -1233,9 +1214,9 @@ const JewelryPage: React.FC = () => {
                 <Money amount={selectedDetailItem.price} className="text-2xl font-serif font-bold text-brand-primary shrink-0" />
               </div>
 
-              {selectedDetailItem.description && (
-                <p className="text-sm text-slate-300 leading-relaxed">{selectedDetailItem.description}</p>
-              )}
+              <p className="text-sm text-slate-300 leading-relaxed">
+                {getJewelryDisplaySpecs(selectedDetailItem).description}
+              </p>
 
               <dl className="grid grid-cols-2 gap-3 text-xs bg-white/5 rounded-2xl p-4 border border-white/10">
                 <div>
@@ -1250,12 +1231,10 @@ const JewelryPage: React.FC = () => {
                     {selectedDetailItem.in_stock === false ? 'אזל מהמלאי' : 'במלאי למשלוח או איסוף'}
                   </dd>
                 </div>
-                {selectedDetailItem.material && (
-                  <div>
-                    <dt className="text-slate-400">חומר</dt>
-                    <dd className="text-white font-medium">{selectedDetailItem.material}</dd>
-                  </div>
-                )}
+                <div>
+                  <dt className="text-slate-400">חומר</dt>
+                  <dd className="text-white font-medium">{getJewelryDisplaySpecs(selectedDetailItem).material}</dd>
+                </div>
                 {selectedDetailItem.gauge && (
                   <div>
                     <dt className="text-slate-400">עובי (Gauge)</dt>
