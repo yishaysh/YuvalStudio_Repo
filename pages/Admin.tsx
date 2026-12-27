@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutDashboard, Calendar, Settings, Image as ImageIcon, Ticket,
     Search, Filter, X, Check, Trash2, Edit2, Plus, LogOut, Save,
-    ChevronRight, ChevronLeft, Loader2, Clock, Activity, DollarSign,
+    ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Loader2, Clock, Activity, DollarSign,
     Users, Info, ArrowUpDown, Send, FileText, Tag, Lock, CalendarPlus, RefreshCw, AlertCircle, CheckCircle2, Wand2, Sparkles, Box, AlertTriangle, Upload, PieChart, TrendingUp, TrendingDown, Bell, Zap, ToggleLeft, ToggleRight, ShoppingBag
 } from 'lucide-react';
 import { api, ApiError, TimeSlot } from '../services/mockApi';
@@ -543,16 +543,37 @@ const AppointmentsList = ({
     settings,
     onCompleteCheckout
 }: any) => {
-    const rowRefs = useRef<{ [key: string]: HTMLTableRowElement | null }>({});
+    const rowRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
     const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>({ key: 'start_time', direction: 'asc' });
+    const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
     const [viewImage, setViewImage] = useState<string | null>(null);
     const [reviewApt, setReviewApt] = useState<any | null>(null);
     const [editTimeApt, setEditTimeApt] = useState<any | null>(null);
     const [receiptApt, setReceiptApt] = useState<any | null>(null);
 
+    const toggleExpand = useCallback((id: string) => {
+        setExpandedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) {
+                next.delete(id);
+            } else {
+                next.add(id);
+            }
+            return next;
+        });
+    }, []);
+
     useEffect(() => {
+        if (filterId) {
+            setExpandedIds((prev) => {
+                if (prev.has(filterId)) return prev;
+                const next = new Set(prev);
+                next.add(filterId);
+                return next;
+            });
+        }
         if (filterId && rowRefs.current[filterId]) {
             setTimeout(() => {
                 rowRefs.current[filterId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -725,8 +746,8 @@ const AppointmentsList = ({
             <Card className="p-0 overflow-hidden bg-brand-surface/30 border-white/5 h-full">
                 {/* Filter Bar */}
                 {showFilters && (
-                    <div className="p-4 bg-brand-primary/5 border-b border-brand-primary/10 flex flex-col sm:flex-row sm:flex-wrap gap-4 items-end">
-                        <div className="flex flex-col gap-1 w-full sm:w-auto">
+                    <div className="p-3.5 sm:p-4 bg-brand-primary/5 border-b border-brand-primary/10 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4 sm:items-end overflow-hidden">
+                        <div className="flex flex-col gap-1 w-full sm:w-auto sm:min-w-[140px]">
                             <label className="text-xs text-slate-400">סטטוס</label>
                             <select
                                 value={statusFilter}
@@ -741,7 +762,7 @@ const AppointmentsList = ({
                             </select>
                         </div>
 
-                        <div className="flex flex-col gap-1 w-full sm:w-auto">
+                        <div className="flex flex-col gap-1 w-full sm:w-auto sm:min-w-[180px]">
                             <label className="text-xs text-slate-400">מיון לפי</label>
                             <select
                                 value={sortConfig ? `${sortConfig.key}-${sortConfig.direction}` : 'start_time-asc'}
@@ -761,373 +782,436 @@ const AppointmentsList = ({
                             </select>
                         </div>
 
-                        <div className="flex flex-row gap-2 w-full sm:w-auto">
-                            <div className="flex flex-col gap-1 flex-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full sm:w-auto">
+                            <div className="flex flex-col gap-1 min-w-0">
                                 <label className="text-xs text-slate-400">מתאריך</label>
                                 <input
                                     type="date"
                                     value={dateRange.start}
                                     onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                                    className="bg-brand-dark/50 border border-white/10 rounded-lg text-sm px-3 py-2 text-white outline-none focus:border-brand-primary/50 w-full min-w-0"
+                                    className="bg-brand-dark/50 border border-white/10 rounded-lg text-sm px-3 py-2 text-white outline-none focus:border-brand-primary/50 w-full min-w-0 max-w-full box-border"
                                 />
                             </div>
-                            <div className="flex flex-col gap-1 flex-1">
+                            <div className="flex flex-col gap-1 min-w-0">
                                 <label className="text-xs text-slate-400">עד תאריך</label>
                                 <input
                                     type="date"
                                     value={dateRange.end}
                                     onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                                    className="bg-brand-dark/50 border border-white/10 rounded-lg text-sm px-3 py-2 text-white outline-none focus:border-brand-primary/50 w-full min-w-0"
+                                    className="bg-brand-dark/50 border border-white/10 rounded-lg text-sm px-3 py-2 text-white outline-none focus:border-brand-primary/50 w-full min-w-0 max-w-full box-border"
                                 />
                             </div>
                         </div>
 
-                        {/* Clear Filters */}
-                        {(statusFilter !== 'all' || dateRange.start || dateRange.end || filterId) && (
-                            <button
-                                onClick={() => {
-                                    setStatusFilter('all');
-                                    setDateRange({ start: '', end: '' });
-                                    onClearFilter();
-                                }}
-                                className="text-xs text-red-400 hover:text-red-300 flex items-center gap-1 mb-2 mr-auto"
-                            >
-                                <X className="w-3 h-3" /> נקה סינון
-                            </button>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:mr-auto pt-1 sm:pt-0">
+                            {sortedAppointments.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const allOpen = sortedAppointments.every((a: any) => expandedIds.has(a.id));
+                                        if (allOpen) {
+                                            setExpandedIds(new Set());
+                                        } else {
+                                            setExpandedIds(new Set(sortedAppointments.map((a: any) => a.id)));
+                                        }
+                                    }}
+                                    className="flex items-center gap-1.5 px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 rounded-lg text-xs transition-colors"
+                                >
+                                    {sortedAppointments.every((a: any) => expandedIds.has(a.id)) ? (
+                                        <>
+                                            <ChevronUp className="w-3.5 h-3.5" /> קפל הכל
+                                        </>
+                                    ) : (
+                                        <>
+                                            <ChevronDown className="w-3.5 h-3.5" /> הרחב הכל
+                                        </>
+                                    )}
+                                </button>
+                            )}
 
-                        {/* Google Bulk Sync */}
-                        {onBulkSync && (
-                            <button
-                                onClick={() => onBulkSync(sortedAppointments)}
-                                className="ml-auto flex items-center gap-2 px-3 py-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-lg text-xs transition-colors"
-                            >
-                                <RefreshCw className="w-3 h-3" /> סנכרן הכל לגוגל
-                            </button>
-                        )}
+                            {/* Clear Filters */}
+                            {(statusFilter !== 'all' || dateRange.start || dateRange.end || filterId) && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setStatusFilter('all');
+                                        setDateRange({ start: '', end: '' });
+                                        onClearFilter();
+                                    }}
+                                    className="text-xs text-red-400 hover:text-red-300 flex items-center gap-1 px-2.5 py-2 rounded-lg bg-red-500/10 border border-red-500/20"
+                                >
+                                    <X className="w-3 h-3" /> נקה סינון
+                                </button>
+                            )}
+
+                            {/* Google Bulk Sync */}
+                            {onBulkSync && (
+                                <button
+                                    type="button"
+                                    onClick={() => onBulkSync(sortedAppointments)}
+                                    className="flex items-center gap-2 px-3 py-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-lg text-xs transition-colors"
+                                >
+                                    <RefreshCw className="w-3 h-3" /> סנכרן הכל לגוגל
+                                </button>
+                            )}
+                        </div>
                     </div>
                 )}
 
-                <div className="overflow-x-hidden w-full lg:overflow-visible">
-                    <table className="w-full text-right text-sm border-collapse block lg:table">
-                        <thead className="hidden lg:table-header-group">
-                            <tr className="border-b border-white/5 text-slate-500 text-xs bg-brand-dark/50 shadow-sm">
-                                <th className="py-4 px-6 font-medium whitespace-nowrap cursor-pointer hover:text-white transition-colors" onClick={() => requestSort('client_name')}>
-                                    לקוח <SortIcon column="client_name" />
-                                </th>
-                                <th className="py-4 px-6 font-medium whitespace-nowrap cursor-pointer hover:text-white transition-colors" onClick={() => requestSort('start_time')}>
-                                    מועד התור <SortIcon column="start_time" />
-                                </th>
-                                <th className="py-4 px-6 font-medium whitespace-nowrap cursor-pointer hover:text-white transition-colors" onClick={() => requestSort('created_at')}>
-                                    נוצר ב <SortIcon column="created_at" />
-                                </th>
-                                <th className="py-4 px-6 font-medium whitespace-nowrap">שירותים</th>
-                                <th className="py-4 px-6 font-medium whitespace-nowrap text-center">מחיר כולל</th>
-                                <th className="py-4 px-6 font-medium whitespace-nowrap cursor-pointer hover:text-white transition-colors" onClick={() => requestSort('status')}>
-                                    סטטוס <SortIcon column="status" />
-                                </th>
-                                <th className="py-4 px-6 text-left whitespace-nowrap">פעולות</th>
-                            </tr>
-                        </thead>
-                        <tbody className="block lg:table-row-group text-slate-300 divide-y-0 lg:divide-y lg:divide-white/5 space-y-4 lg:space-y-0 p-4 lg:p-0">
-                            {sortedAppointments.length > 0 ? sortedAppointments.map((apt: any) => {
-                                const isHighlighted = apt.id === filterId;
-                                const { servicesList, calculatedBasePrice, finalPrice, couponCode, discount, jewelryPrice } = getCalculatedData(apt);
-                                const hasVisualPlan = !!(apt.visual_plan || apt.ai_recommendation_text);
-                                const isAiInfluenced = hasVisualPlan || jewelryPrice > 0;
+                <div className="w-full p-3 sm:p-4 space-y-3">
+                    {sortedAppointments.length > 0 ? sortedAppointments.map((apt: any) => {
+                        const isHighlighted = apt.id === filterId;
+                        const isExpanded = expandedIds.has(apt.id);
+                        const { servicesList, calculatedBasePrice, finalPrice, couponCode, discount, jewelryPrice } = getCalculatedData(apt);
+                        const hasVisualPlan = !!(apt.visual_plan || apt.ai_recommendation_text);
+                        const isAiInfluenced = hasVisualPlan || jewelryPrice > 0;
 
-                                let imageUrl = null;
+                        let imageUrl = null;
 
-                                // 1. Try parsing visual plan for image
-                                if (apt.visual_plan) {
-                                    try {
-                                        const vp = typeof apt.visual_plan === 'string' ? JSON.parse(apt.visual_plan) : apt.visual_plan;
-                                        if (vp.original_image) imageUrl = vp.original_image;
-                                        else if (vp.userImage) imageUrl = vp.userImage;
-                                    } catch (e) { }
-                                } else if (apt.ai_recommendation_text) {
-                                    try {
-                                        const vp = typeof apt.ai_recommendation_text === 'string' ? JSON.parse(apt.ai_recommendation_text) : apt.ai_recommendation_text;
-                                        if (vp.original_image) imageUrl = vp.original_image;
-                                    } catch (e) { }
-                                }
+                        // 1. Try parsing visual plan for image
+                        if (apt.visual_plan) {
+                            try {
+                                const vp = typeof apt.visual_plan === 'string' ? JSON.parse(apt.visual_plan) : apt.visual_plan;
+                                if (vp.original_image) imageUrl = vp.original_image;
+                                else if (vp.userImage) imageUrl = vp.userImage;
+                            } catch (e) { }
+                        } else if (apt.ai_recommendation_text) {
+                            try {
+                                const vp = typeof apt.ai_recommendation_text === 'string' ? JSON.parse(apt.ai_recommendation_text) : apt.ai_recommendation_text;
+                                if (vp.original_image) imageUrl = vp.original_image;
+                            } catch (e) { }
+                        }
 
-                                // 2. Fallback to notes regex if not found in visual plan
-                                if (!imageUrl && apt.notes) {
-                                    const imageMatch = apt.notes.match(/\[.*?\]\((https?:\/\/[^\)]+)\)/) || apt.notes.match(/(https?:\/\/[^\s]+)/);
-                                    if (imageMatch) imageUrl = imageMatch[1] || imageMatch[0];
-                                }
+                        // 2. Fallback to notes regex if not found in visual plan
+                        if (!imageUrl && apt.notes) {
+                            const imageMatch = apt.notes.match(/\[.*?\]\((https?:\/\/[^\)]+)\)/) || apt.notes.match(/(https?:\/\/[^\s]+)/);
+                            if (imageMatch) imageUrl = imageMatch[1] || imageMatch[0];
+                        }
 
-                                return (
-                                    <tr
-                                        key={apt.id}
-                                        ref={(el) => { rowRefs.current[apt.id] = el; }}
-                                        className={`flex flex-col lg:table-row bg-brand-surface border border-white/5 lg:bg-transparent lg:border-none rounded-2xl lg:rounded-none transition-colors duration-300 overflow-hidden ${isHighlighted ? 'bg-brand-primary/20 hover:bg-brand-primary/25 shadow-[inset_3px_0_0_0_#d4b585]' : 'hover:bg-white/[0.02]'}`}
-                                    >
-                                        <td className="block lg:table-cell py-3 lg:py-4 px-4 lg:px-6 align-top bg-brand-dark/40 lg:bg-transparent border-b border-white/5 lg:border-none">
-                                            <div className="flex items-center gap-3">
-                                                <div
-                                                    onClick={() => onViewProfile && onViewProfile(apt)}
-                                                    className="w-10 h-10 rounded-full bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center overflow-hidden cursor-pointer hover:ring-2 ring-brand-primary/50 transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.97] flex-shrink-0"
-                                                >
-                                                    {apt.client_avatar_url ? (
-                                                        <img src={apt.client_avatar_url} alt={apt.client_name} className="w-full h-full object-cover" />
-                                                    ) : (
-                                                        <span className="text-brand-primary font-bold text-sm">{apt.client_name?.charAt(0)}</span>
-                                                    )}
-                                                </div>
-                                                <div>
-                                                    <div
-                                                        className={`font-medium cursor-pointer hover:text-brand-primary transition-colors ${isHighlighted ? 'text-brand-primary' : 'text-white'}`}
-                                                        onClick={() => onViewProfile && onViewProfile(apt)}
-                                                    >
-                                                        {apt.client_name}
-                                                    </div>
-                                                    <div className="text-xs text-slate-500">{apt.client_phone}</div>
-                                                </div>
-                                                <div className="flex gap-1 items-center mr-auto lg:mr-0">
-                                                    {imageUrl && (
-                                                        <button onClick={() => setViewImage(imageUrl)} className="text-slate-400 hover:text-brand-primary transition-colors p-1 bg-white/5 rounded-md lg:bg-transparent" title="צפה בתמונת לקוח/השראה">
-                                                            <ImageIcon className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                    {apt.anatomy_image_url && (
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); setReviewApt(apt); }}
-                                                            className={`p-1 flex items-center gap-1 text-xs rounded-md transition-colors ${apt.anatomy_status === 'approved' ? 'text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20' :
-                                                                apt.anatomy_status === 'rejected' ? 'text-red-400 bg-red-500/10 hover:bg-red-500/20' :
-                                                                    'text-amber-500 bg-amber-500/10 hover:bg-amber-500/20'
-                                                                }`}
-                                                            title="בדיקת אנטומיה"
-                                                        >
-                                                            <Activity className="w-3.5 h-3.5" />
-                                                            <span className="lg:hidden">{apt.anatomy_status === 'approved' ? 'אושר' : apt.anatomy_status === 'rejected' ? 'הערות' : 'בדיקה'}</span>
-                                                        </button>
-                                                    )}
-                                                </div>
+                        const statusLabel = apt.status === 'confirmed'
+                            ? 'מאושר'
+                            : apt.status === 'completed'
+                                ? 'הושלם'
+                                : apt.status === 'cancelled'
+                                    ? 'בוטל'
+                                    : 'ממתין';
+                        const statusClasses = apt.status === 'confirmed'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                            : apt.status === 'completed'
+                                ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                                : apt.status === 'cancelled'
+                                    ? 'bg-red-500/10 text-red-400 border-red-500/20'
+                                    : 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+
+                        const formattedDate = new Date(apt.start_time).toLocaleDateString('he-IL');
+                        const formattedTime = new Date(apt.start_time).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+
+                        return (
+                            <div
+                                key={apt.id}
+                                ref={(el) => { rowRefs.current[apt.id] = el; }}
+                                className={`rounded-2xl border transition-colors duration-200 overflow-hidden ${isHighlighted ? 'bg-brand-primary/15 border-brand-primary/50 shadow-[inset_3px_0_0_0_#d4b585]' : 'bg-brand-surface/80 border-white/10 hover:border-white/15'}`}
+                            >
+                                {/* Collapsed Summary Header (always visible, click to expand/collapse) */}
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-expanded={isExpanded}
+                                    onClick={() => toggleExpand(apt.id)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            toggleExpand(apt.id);
+                                        }
+                                    }}
+                                    className="w-full px-3.5 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 cursor-pointer select-none hover:bg-white/[0.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary"
+                                >
+                                    {/* Top row on mobile: avatar + name/phone + status + chevron */}
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (onViewProfile) onViewProfile(apt);
+                                            }}
+                                            title="צפה בפרופיל לקוחה"
+                                            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center overflow-hidden hover:ring-2 ring-brand-primary/50 transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.97] shrink-0"
+                                        >
+                                            {apt.client_avatar_url ? (
+                                                <img src={apt.client_avatar_url} alt={apt.client_name} className="w-full h-full object-cover" />
+                                            ) : (
+                                                <span className="text-brand-primary font-bold text-sm">{apt.client_name?.charAt(0)}</span>
+                                            )}
+                                        </button>
+
+                                        <div className="min-w-0 flex-1 text-right">
+                                            <div className={`font-medium text-sm sm:text-base truncate ${isHighlighted ? 'text-brand-primary' : 'text-white'}`}>
+                                                {apt.client_name}
                                             </div>
-                                        </td>
-                                        <td className="flex justify-between items-center lg:table-cell py-2 lg:py-4 px-4 lg:px-6 text-slate-400 align-top">
-                                            <span className="lg:hidden text-xs text-slate-500 font-medium">מועד</span>
-                                            <div className="text-left lg:text-right flex lg:block gap-2 items-center">
-                                                <div>{new Date(apt.start_time).toLocaleDateString('he-IL')}</div>
-                                                <div className="text-xs">{new Date(apt.start_time).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</div>
-                                            </div>
-                                        </td>
-                                        <td className="flex justify-between items-center lg:table-cell py-2 lg:py-4 px-4 lg:px-6 text-slate-500 text-xs align-top">
-                                            <span className="lg:hidden font-medium">נוצר ב</span>
-                                            <span>{apt.created_at ? new Date(apt.created_at).toLocaleDateString('he-IL') : '-'}</span>
-                                        </td>
-                                        <td className="block lg:table-cell py-2 lg:py-4 px-4 lg:px-6 align-top">
-                                            <div className="flex flex-col gap-1.5">
-                                                {servicesList.map((svc: any, idx: number) => (
-                                                    <div key={idx} className={`inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs border w-fit gap-1 ${svc.type === 'jewelry' ? 'bg-brand-primary/10 border-brand-primary/30 text-brand-primary' : 'bg-white/5 border-white/10 text-slate-300'}`}>
-                                                        {svc.type === 'jewelry' && <Sparkles className="w-2.5 h-2.5" />}
-                                                        {svc.name}
-                                                    </div>
-                                                ))}
-                                                {apt.notes && !apt.notes.includes('--- חבילת שירותים משולבת ---') && (
-                                                    <div className="text-[10px] text-slate-500 mt-1 max-w-[150px] truncate" title={apt.notes}>{apt.notes}</div>
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
+                                                <span dir="ltr">{formattedDate} • {formattedTime}</span>
+                                                {servicesList[0] && (
+                                                    <>
+                                                        <span className="text-slate-600">•</span>
+                                                        <span className="text-slate-300 truncate max-w-[140px] sm:max-w-[200px]">
+                                                            {servicesList[0].name}{servicesList.length > 1 ? ` (+${servicesList.length - 1})` : ''}
+                                                        </span>
+                                                    </>
                                                 )}
                                             </div>
-                                        </td>
-                                        <td className="flex justify-between items-center lg:table-cell lg:text-center py-2 lg:py-4 px-4 lg:px-6 align-top relative">
-                                            <span className="lg:hidden text-xs text-slate-500 font-medium">סך הכל</span>
-                                            <div className="group inline-block cursor-help relative">
-                                                <div className="flex flex-col items-center">
-                                                    <div className="flex items-center gap-1">
-                                                        <span className="font-bold text-emerald-400 text-sm">₪{finalPrice}</span>
-                                                        {isAiInfluenced && <Sparkles className="w-3 h-3 text-brand-primary" />}
-                                                    </div>
-                                                    {couponCode && (
-                                                        <span className="text-[10px] text-brand-primary bg-brand-primary/10 px-1.5 rounded mt-1 flex items-center gap-1">
-                                                            <Ticket className="w-2 h-2" /> {couponCode}
-                                                        </span>
-                                                    )}
-                                                </div>
+                                        </div>
 
-                                                {/* Price Breakdown Tooltip */}
-                                                <div className="absolute lg:top-full bottom-full lg:bottom-auto right-1/2 translate-x-1/2 mb-2 lg:mb-0 lg:mt-2 w-48 bg-brand-surface border border-white/10 rounded-xl shadow-xl z-50 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-[opacity,visibility] duration-150 ease-out p-3 pointer-events-none text-right">
-                                                    <div className="text-xs space-y-2">
-                                                        <div className="flex justify-between text-slate-400 border-b border-white/5 pb-1">
-                                                            <span>טיפולים:</span>
-                                                            <span>₪{calculatedBasePrice - jewelryPrice}</span>
-                                                        </div>
-                                                        {jewelryPrice > 0 && (
-                                                            <div className="flex justify-between text-brand-primary/80 border-b border-white/5 pb-1">
-                                                                <span>תכשיטים:</span>
-                                                                <span>₪{jewelryPrice}</span>
-                                                            </div>
-                                                        )}
-                                                        {discount > 0 && (
-                                                            <div className="flex justify-between text-emerald-400">
-                                                                <span>הנחה:</span>
-                                                                <span>-₪{discount}</span>
-                                                            </div>
-                                                        )}
-                                                        {couponCode && (
-                                                            <div className="flex justify-between text-brand-primary text-[10px] pt-1">
-                                                                <span>קופון:</span>
-                                                                <span>{couponCode}</span>
-                                                            </div>
-                                                        )}
-                                                        <div className="border-t border-white/10 pt-2 mt-1 flex justify-between font-bold text-white">
-                                                            <span>סה"כ:</span>
-                                                            <span>₪{finalPrice}</span>
-                                                        </div>
-                                                        {apt.total_profit !== undefined && (
-                                                            <div className="flex justify-between font-medium text-emerald-400">
-                                                                <span>רווח:</span>
-                                                                <span>₪{apt.total_profit}</span>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    {/* Arrow */}
-                                                    <div className="absolute lg:-top-1 -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-brand-surface border-l lg:border-t border-b lg:border-b-0 border-white/10 -rotate-45 lg:rotate-45"></div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="flex justify-between items-center lg:table-cell py-2 lg:py-4 px-4 lg:px-6 align-top">
-                                            <span className="lg:hidden text-xs text-slate-500 font-medium">סטטוס</span>
-                                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${apt.status === 'confirmed'
-                                                ? 'bg-emerald-500/10 text-emerald-400'
-                                                : apt.status === 'completed'
-                                                    ? 'bg-blue-500/10 text-blue-400'
-                                                    : apt.status === 'cancelled'
-                                                        ? 'bg-red-500/10 text-red-400'
-                                                        : 'bg-amber-500/10 text-amber-400'
-                                                }`}>
-                                                {apt.status === 'confirmed' ? 'מאושר' : apt.status === 'completed' ? 'הושלם' : apt.status === 'cancelled' ? 'בוטל' : 'ממתין'}
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <span className="font-bold text-emerald-400 text-sm whitespace-nowrap">
+                                                ₪{finalPrice}
                                             </span>
-                                        </td>
-                                        <td className="block lg:table-cell py-3 lg:py-4 px-4 lg:px-6 align-top mt-2 lg:mt-0 border-t border-white/5 lg:border-none">
-                                            <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-                                                <div className="flex bg-white/5 rounded-lg">
-                                                    {/* AI Visual Plan Button */}
-                                                    {hasVisualPlan && (
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); onViewVisualPlan(apt); }}
-                                                            className="p-3 lg:p-2 text-purple-400 hover:bg-purple-500/10 hover:text-purple-300 rounded-r-lg border-l border-white/5 transition-colors"
-                                                            title="צפה בתוכנית AI ותמונה"
-                                                        >
-                                                            <Wand2 className="w-4 h-4" />
-                                                        </button>
-                                                    )}
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap ${statusClasses}`}>
+                                                {statusLabel}
+                                            </span>
+                                            <span
+                                                aria-hidden="true"
+                                                className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-300"
+                                            >
+                                                {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
 
-                                                    <button
-                                                        onClick={(e) => { e.stopPropagation(); sendWhatsapp(apt, 'status_update', settings); }}
-                                                        className={`p-3 lg:p-2 transition-colors ${!hasVisualPlan ? 'rounded-r-lg' : ''} border-l border-white/5 flex-1 lg:flex-none justify-center flex ${apt.status === 'confirmed'
-                                                            ? 'text-emerald-400 hover:bg-emerald-500/20'
-                                                            : (apt.status === 'cancelled' ? 'text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:bg-white/10')
-                                                            }`}
-                                                        title={apt.status === 'cancelled' ? "שלח הודעת ביטול" : "שלח הודעת סטטוס"}
-                                                    >
-                                                        <Send className="w-4 h-4" />
-                                                    </button>
-
-                                                    {apt.status === 'confirmed' && (
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); sendWhatsapp(apt, 'reminder', settings); }}
-                                                            className="p-3 lg:p-2 text-slate-400 hover:bg-white/10 border-l border-white/5 transition-colors flex-1 lg:flex-none justify-center flex"
-                                                            title="שלח תזכורת"
-                                                        >
-                                                            <Clock className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-
-                                                    <button
-                                                        onClick={(e) => { e.stopPropagation(); apt.signature && onDownloadPdf(apt); }}
-                                                        disabled={!apt.signature}
-                                                        className={`p-3 lg:p-2 transition-colors rounded-l-lg border-l border-white/5 flex-1 lg:flex-none justify-center flex ${apt.signature
-                                                            ? 'text-slate-400 hover:bg-white/10 hover:text-white'
-                                                            : 'text-slate-700 cursor-not-allowed opacity-50'
-                                                            }`}
-                                                        title={apt.signature ? "הורד הצהרת בריאות (PDF)" : "אין חתימה זמינה להורדה"}
-                                                    >
-                                                        <FileText className="w-4 h-4" />
-                                                    </button>
-                                                </div>
-
-                                                {/* Additional Action Buttons Wrapper */}
-                                                <div className="flex flex-1 justify-end gap-2">
-                                                    {/* Edit Time Button */}
-                                                    {(apt.status === 'pending' || apt.status === 'confirmed') && (
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); setEditTimeApt(apt); }}
-                                                            className="p-3 lg:p-2 text-indigo-400 hover:bg-indigo-500/10 bg-indigo-500/5 lg:bg-transparent rounded-lg transition-colors"
-                                                            title="ערוך זמני תור"
-                                                        >
-                                                            <Clock className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-
-                                                    {/* Google Calendar Sync Button */}
-                                                    {apt.status !== 'cancelled' && (
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); onSyncToCalendar(apt); }}
-                                                            className="p-3 lg:p-2 text-blue-400 hover:bg-blue-500/10 bg-blue-500/5 lg:bg-transparent rounded-lg transition-colors"
-                                                            title="סנכרן ליומן גוגל"
-                                                        >
-                                                            <CalendarPlus className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-
-                                                    {apt.status === 'pending' && (
-                                                        <button onClick={(e) => { e.stopPropagation(); onStatusUpdate(apt.id, 'confirmed'); }} className="p-3 lg:p-2 text-brand-primary hover:bg-brand-primary/10 bg-brand-primary/5 lg:bg-transparent rounded-lg transition-colors" title="אשר תור">
-                                                            <Check className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                    {(apt.status === 'confirmed' || apt.status === 'completed') && onCompleteCheckout && (
-                                                        <button onClick={(e) => { e.stopPropagation(); onCompleteCheckout(apt); }} className="p-3 lg:p-2 text-emerald-400 hover:bg-emerald-500/10 bg-emerald-500/5 lg:bg-transparent rounded-lg transition-colors flex-1 lg:flex-none flex justify-center items-center" title="קופה / תשלום מול לקוח">
-                                                            <DollarSign className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                    {(apt.status === 'completed') && (
-                                                        <button onClick={(e) => { e.stopPropagation(); setReceiptApt(apt); }} className="p-3 lg:p-2 text-brand-primary hover:bg-brand-primary/10 bg-brand-primary/5 lg:bg-transparent rounded-lg transition-colors flex-1 lg:flex-none flex justify-center items-center" title="הפק קבלה / סיכום חשבון">
-                                                            <FileText className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                    {/* Edit Quick Sale Button */}
-                                                    {(apt.notes && apt.notes.includes('מכירה מהירה')) && onEditRequest && (
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); onEditRequest(apt); }}
-                                                            className="p-3 lg:p-2 text-indigo-400 hover:bg-indigo-500/10 bg-indigo-500/5 lg:bg-transparent rounded-lg transition-colors"
-                                                            title="ערוך קופה מהירה"
-                                                        >
-                                                            <Edit2 className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-
-                                                    {/* Delete Permanent Button (for quick sales or cancelled) */}
-                                                    {((apt.notes && apt.notes.includes('מכירה מהירה')) || apt.status === 'cancelled') && onDeleteRequest && (
-                                                        <button 
-                                                            onClick={(e) => { e.stopPropagation(); onDeleteRequest(apt); }} 
-                                                            className="p-3 lg:p-2 text-red-500 hover:bg-red-500/20 bg-red-500/10 lg:bg-transparent rounded-lg transition-colors" 
-                                                            title="מחק לצמיתות"
-                                                        >
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-
-                                                    {apt.status !== 'cancelled' && (
-                                                        <button onClick={(e) => { e.stopPropagation(); onCancelRequest(apt); }} className="p-3 lg:p-2 text-red-400 hover:bg-red-500/10 bg-red-500/5 lg:bg-transparent rounded-lg transition-colors" title="בטל תור">
-                                                            <X className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                </div>
+                                {/* Expanded Details & Actions */}
+                                {isExpanded && (
+                                    <div className="px-3.5 pb-4 pt-3 sm:px-5 sm:pb-5 border-t border-white/10 bg-brand-dark/40 space-y-4 text-sm">
+                                        {/* Info Grid */}
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                                            <div className="bg-white/[0.03] rounded-xl p-2.5 border border-white/5">
+                                                <div className="text-slate-500 mb-0.5">טלפון</div>
+                                                <div className="text-slate-200 font-medium" dir="ltr">{apt.client_phone || '-'}</div>
                                             </div>
-                                        </td>
-                                    </tr>
-                                );
-                            }) : (
-                                <tr className="block lg:table-row">
-                                    <td colSpan={7} className="block lg:table-cell py-12 px-6 text-center text-slate-500">
-                                        לא נמצאו תורים
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
+                                            <div className="bg-white/[0.03] rounded-xl p-2.5 border border-white/5">
+                                                <div className="text-slate-500 mb-0.5">מועד התור</div>
+                                                <div className="text-slate-200 font-medium" dir="ltr">{formattedDate} {formattedTime}</div>
+                                            </div>
+                                            <div className="bg-white/[0.03] rounded-xl p-2.5 border border-white/5">
+                                                <div className="text-slate-500 mb-0.5">נוצר ב</div>
+                                                <div className="text-slate-300" dir="ltr">{apt.created_at ? new Date(apt.created_at).toLocaleDateString('he-IL') : '-'}</div>
+                                            </div>
+                                            <div className="bg-white/[0.03] rounded-xl p-2.5 border border-white/5">
+                                                <div className="text-slate-500 mb-0.5">פירוט מחיר</div>
+                                                <div className="text-emerald-400 font-bold flex items-center gap-1">
+                                                    <span>₪{finalPrice}</span>
+                                                    {isAiInfluenced && <Sparkles className="w-3 h-3 text-brand-primary" />}
+                                                </div>
+                                                {(discount > 0 || jewelryPrice > 0 || couponCode || apt.total_profit !== undefined) && (
+                                                    <div className="text-[11px] text-slate-400 mt-1 space-y-0.5">
+                                                        <div>טיפולים: ₪{calculatedBasePrice - jewelryPrice}</div>
+                                                        {jewelryPrice > 0 && <div className="text-brand-primary/90">תכשיטים: ₪{jewelryPrice}</div>}
+                                                        {discount > 0 && <div className="text-emerald-400">הנחה: -₪{discount}</div>}
+                                                        {couponCode && (
+                                                            <div className="inline-flex items-center gap-1 text-brand-primary">
+                                                                <Ticket className="w-2.5 h-2.5" /> {couponCode}
+                                                            </div>
+                                                        )}
+                                                        {apt.total_profit !== undefined && <div className="text-emerald-300">רווח: ₪{apt.total_profit}</div>}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {/* Services & Notes */}
+                                        <div className="space-y-2">
+                                            {servicesList.length > 0 && (
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {servicesList.map((svc: any, idx: number) => (
+                                                        <div key={idx} className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs border gap-1 ${svc.type === 'jewelry' ? 'bg-brand-primary/10 border-brand-primary/30 text-brand-primary' : 'bg-white/5 border-white/10 text-slate-200'}`}>
+                                                            {svc.type === 'jewelry' && <Sparkles className="w-2.5 h-2.5" />}
+                                                            {svc.name}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+
+                                            {apt.notes && !apt.notes.includes('--- חבילת שירותים משולבת ---') && (
+                                                <div className="text-xs text-slate-300 bg-white/[0.03] rounded-xl p-2.5 border border-white/5 whitespace-pre-wrap break-words">
+                                                    {apt.notes}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Media / Anatomy Badges */}
+                                        {(imageUrl || apt.anatomy_image_url) && (
+                                            <div className="flex flex-wrap gap-2">
+                                                {imageUrl && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => { e.stopPropagation(); setViewImage(imageUrl); }}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                                                    >
+                                                        <ImageIcon className="w-3.5 h-3.5 text-brand-primary" />
+                                                        תמונת לקוח / השראה
+                                                    </button>
+                                                )}
+                                                {apt.anatomy_image_url && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => { e.stopPropagation(); setReviewApt(apt); }}
+                                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border transition-colors ${apt.anatomy_status === 'approved' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/20' :
+                                                            apt.anatomy_status === 'rejected' ? 'text-red-400 bg-red-500/10 border-red-500/20 hover:bg-red-500/20' :
+                                                                'text-amber-400 bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/20'
+                                                            }`}
+                                                    >
+                                                        <Activity className="w-3.5 h-3.5" />
+                                                        בדיקת אנטומיה: {apt.anatomy_status === 'approved' ? 'אושר' : apt.anatomy_status === 'rejected' ? 'הערות' : 'ממתין לבדיקה'}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* Action Buttons */}
+                                        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10">
+                                            {hasVisualPlan && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); onViewVisualPlan(apt); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-purple-300 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 rounded-lg transition-colors"
+                                                    title="צפה בתוכנית AI ותמונה"
+                                                >
+                                                    <Wand2 className="w-3.5 h-3.5" /> תוכנית AI
+                                                </button>
+                                            )}
+
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); sendWhatsapp(apt, 'status_update', settings); }}
+                                                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs rounded-lg border transition-colors ${apt.status === 'confirmed'
+                                                    ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/20'
+                                                    : (apt.status === 'cancelled' ? 'text-red-300 bg-red-500/10 border-red-500/20 hover:bg-red-500/20' : 'text-slate-200 bg-white/5 border-white/10 hover:bg-white/10')
+                                                    }`}
+                                                title={apt.status === 'cancelled' ? "שלח הודעת ביטול" : "שלח הודעת סטטוס"}
+                                            >
+                                                <Send className="w-3.5 h-3.5" /> וואטסאפ
+                                            </button>
+
+                                            {apt.status === 'confirmed' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); sendWhatsapp(apt, 'reminder', settings); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-slate-200 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors"
+                                                    title="שלח תזכורת"
+                                                >
+                                                    <Clock className="w-3.5 h-3.5" /> תזכורת
+                                                </button>
+                                            )}
+
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); apt.signature && onDownloadPdf(apt); }}
+                                                disabled={!apt.signature}
+                                                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs rounded-lg border transition-colors ${apt.signature
+                                                    ? 'text-slate-200 bg-white/5 border-white/10 hover:bg-white/10'
+                                                    : 'text-slate-600 bg-white/[0.02] border-white/5 cursor-not-allowed opacity-50'
+                                                    }`}
+                                                title={apt.signature ? "הורד הצהרת בריאות (PDF)" : "אין חתימה זמינה להורדה"}
+                                            >
+                                                <FileText className="w-3.5 h-3.5" /> הצהרה
+                                            </button>
+
+                                            {(apt.status === 'pending' || apt.status === 'confirmed') && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); setEditTimeApt(apt); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 rounded-lg transition-colors"
+                                                    title="ערוך זמני תור"
+                                                >
+                                                    <Clock className="w-3.5 h-3.5" /> שנה מועד
+                                                </button>
+                                            )}
+
+                                            {apt.status !== 'cancelled' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); onSyncToCalendar(apt); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition-colors"
+                                                    title="סנכרן ליומן גוגל"
+                                                >
+                                                    <CalendarPlus className="w-3.5 h-3.5" /> יומן גוגל
+                                                </button>
+                                            )}
+
+                                            {apt.status === 'pending' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); onStatusUpdate(apt.id, 'confirmed'); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-brand-dark bg-brand-primary hover:bg-brand-primaryHover font-bold rounded-lg transition-colors"
+                                                    title="אשר תור"
+                                                >
+                                                    <Check className="w-3.5 h-3.5" /> אשר תור
+                                                </button>
+                                            )}
+
+                                            {(apt.status === 'confirmed' || apt.status === 'completed') && onCompleteCheckout && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); onCompleteCheckout(apt); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 font-medium rounded-lg transition-colors"
+                                                    title="קופה / תשלום מול לקוח"
+                                                >
+                                                    <DollarSign className="w-3.5 h-3.5" /> קופה
+                                                </button>
+                                            )}
+
+                                            {apt.status === 'completed' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); setReceiptApt(apt); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 border border-brand-primary/25 rounded-lg transition-colors"
+                                                    title="הפק קבלה / סיכום חשבון"
+                                                >
+                                                    <FileText className="w-3.5 h-3.5" /> קבלה
+                                                </button>
+                                            )}
+
+                                            {(apt.notes && apt.notes.includes('מכירה מהירה')) && onEditRequest && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); onEditRequest(apt); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 rounded-lg transition-colors"
+                                                    title="ערוך קופה מהירה"
+                                                >
+                                                    <Edit2 className="w-3.5 h-3.5" /> ערוך
+                                                </button>
+                                            )}
+
+                                            {((apt.notes && apt.notes.includes('מכירה מהירה')) || apt.status === 'cancelled') && onDeleteRequest && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); onDeleteRequest(apt); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-lg transition-colors"
+                                                    title="מחק לצמיתות"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" /> מחק
+                                                </button>
+                                            )}
+
+                                            {apt.status !== 'cancelled' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); onCancelRequest(apt); }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-lg transition-colors mr-auto"
+                                                    title="בטל תור"
+                                                >
+                                                    <X className="w-3.5 h-3.5" /> בטל תור
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    }) : (
+                        <div className="py-12 px-6 text-center text-slate-500">
+                            לא נמצאו תורים
+                        </div>
+                    )}
                 </div>
             </Card>
 
@@ -3489,10 +3573,11 @@ const Admin: React.FC = () => {
                     </m.div>
                 </AnimatePresence>
 
-                {/* Quick Sale floating button */}
+                {/* Quick Sale floating button - positioned above bottom-left cookie trigger */}
                 <button
+                    type="button"
                     onClick={() => setQuickSaleOpen(true)}
-                    className="fixed bottom-6 left-6 z-50 flex items-center gap-2 bg-brand-primary text-brand-dark font-bold px-5 py-3 rounded-2xl shadow-2xl shadow-brand-primary/30 hover:shadow-brand-primary/50 hover:scale-105 active:scale-[0.97] transition-[background-color,box-shadow,transform] duration-150 ease-emil-out text-sm"
+                    className="floating-widget-suppress-on-modal fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-4 sm:bottom-20 sm:left-6 z-50 flex items-center gap-2 bg-brand-primary text-brand-dark font-bold px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl shadow-2xl shadow-brand-primary/30 hover:shadow-brand-primary/50 hover:scale-105 active:scale-[0.97] transition-[background-color,box-shadow,transform] duration-150 ease-emil-out text-sm"
                 >
                     <Zap className="w-4 h-4" />
                     קופה מהירה
